@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Optional first-run feedback (no sequence data)
+    url: https://github.com/iraajgangavaram/hgt-site/issues/new?template=first_run_feedback.yml
+    about: Share your use case and whether you completed setup. Do not include sample data or identifiers.
   - name: A question about using hgt-site
     url: https://github.com/iraajgangavaram/hgt-site/discussions
     about: >-
