@@ -68,7 +68,13 @@ chr21_20M  2646531  2646869  2646659          4            5        562        3
 
 Every candidate stays in the table with the reason it failed, so you can see what was considered and rejected. Full options under [Usage](#usage).
 
-Prefer a web interface? [Try the synthetic example in Galaxy](https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/), watch the [illustrated walkthrough](docs/images/galaxy-walkthrough.gif), or download the [one-page lab handout](docs/lab-handout.pdf).
+Prefer a web interface? [Try the synthetic example in Galaxy](https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/) or download the [one-page lab handout](docs/lab-handout.pdf). The walkthrough below shows the browser workflow from upload to results.
+
+<p align="center">
+  <a href="https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/">
+    <img src="docs/images/galaxy-walkthrough.gif" alt="Animated walkthrough of running the synthetic HGT-Site example in Galaxy, from uploading the example files to viewing the results." width="720">
+  </a>
+</p>
 
 hgt-site detects candidate horizontal gene transfer and integration sites from sequencing data, short reads or long. It finds places where DNA from bacteria, viruses or other organisms may have been inserted into a host genome, such as a human genome. Most bacterial reads in these samples come from contamination or from DNA fragments joined by chance in the lab, so hgt-site checks each possible site against what chance alone would produce and keeps only the sites with clearly more support. In the benchmarks below it reported no false sites across 18 runs on fresh random seeds, 364 calls in all, while an existing tool, LGTSeek, reported thousands of false sites in the noisiest samples.
 
