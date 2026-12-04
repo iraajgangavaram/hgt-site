@@ -51,3 +51,5 @@ hgt-site call --bam demo.sam --kraken demo.kraken2.txt --host-taxid 9606 -o demo
 ```
 
 [Installation](installation.md){ .md-button } [Usage](usage.md){ .md-button }
+
+[Try the synthetic example in Galaxy](galaxy-quickstart.md){ .md-button }

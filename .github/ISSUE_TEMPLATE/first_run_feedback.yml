@@ -1,0 +1,68 @@
+name: First-run feedback
+description: Share what you tried and how setup went (no sequence data)
+labels: ["user-feedback"]
+title: "First run feedback"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This optional form helps us understand who is trying hgt-site and where
+        the first run succeeds or gets stuck. **Do not include sequence data,
+        sample identifiers, patient information, or private dataset links.**
+        A short description is enough. You do not need to provide your name or
+        email address.
+
+  - type: dropdown
+    id: use_case
+    attributes:
+      label: What were you trying to do?
+      options:
+        - Horizontal gene transfer into a host genome
+        - Find vector, transgene, or construct integration sites
+        - Find viral integration sites
+        - Explore the tool or its simulated example
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: route
+    attributes:
+      label: How did you access hgt-site?
+      options:
+        - Galaxy in a web browser
+        - Bioconda
+        - PyPI
+        - Source checkout
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: How far did you get?
+      options:
+        - Completed a first run
+        - Started, but got stuck during setup
+        - Started, but got stuck during analysis
+        - I have not tried a run yet
+    validations:
+      required: true
+
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What worked, or what stopped you?
+      description: "Please keep this general. Do not paste data, sample names, or private links."
+      placeholder: "I found the Galaxy route easy to start, but I was unsure which classifier file to choose."
+    validations:
+      required: false
+
+  - type: input
+    id: version
+    attributes:
+      label: Version, if known
+      placeholder: "0.6.0 or Galaxy 0.5.0+galaxy1"
+    validations:
+      required: false

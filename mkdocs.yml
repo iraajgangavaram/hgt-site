@@ -15,6 +15,7 @@ nav:
   - Home: index.md
   - Contamination or a real insertion?: contamination-or-insertion.md
   - Installation: installation.md
+  - Galaxy quickstart: galaxy-quickstart.md
   - Usage: usage.md
   - Output: output.md
   - Reading the results: interpreting.md

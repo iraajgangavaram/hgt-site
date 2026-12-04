@@ -29,7 +29,8 @@ Most of the positions they point to are library artefacts. This tells you which 
 
 <p align="center">
   <a href="https://iraajgangavaram.github.io/hgt-site/">Documentation</a> ·
-  <a href="https://colab.research.google.com/github/iraajgangavaram/hgt-site/blob/main/examples/quickstart.ipynb">Try it in your browser</a> ·
+  <a href="https://colab.research.google.com/github/iraajgangavaram/hgt-site/blob/main/examples/quickstart.ipynb">Try it in Colab</a> ·
+  <a href="https://usegalaxy.eu/?tool_id=toolshed.g2.bx.psu.edu%2Frepos%2Fiuc%2Fhgt_site%2Fhgt_site_call">Open hgt-site in Galaxy</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#usage">Usage</a> ·
   <a href="#output">Output</a> ·
@@ -66,6 +67,8 @@ chr21_20M  2646531  2646869  2646659          4            5        562        3
 ```
 
 Every candidate stays in the table with the reason it failed, so you can see what was considered and rejected. Full options under [Usage](#usage).
+
+Prefer a web interface? [Try the synthetic example in Galaxy](https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/), watch the [illustrated walkthrough](docs/images/galaxy-walkthrough.gif), or download the [one-page lab handout](docs/lab-handout.pdf).
 
 hgt-site detects candidate horizontal gene transfer and integration sites from sequencing data, short reads or long. It finds places where DNA from bacteria, viruses or other organisms may have been inserted into a host genome, such as a human genome. Most bacterial reads in these samples come from contamination or from DNA fragments joined by chance in the lab, so hgt-site checks each possible site against what chance alone would produce and keeps only the sites with clearly more support. In the benchmarks below it reported no false sites across 18 runs on fresh random seeds, 364 calls in all, while an existing tool, LGTSeek, reported thousands of false sites in the noisiest samples.
 
@@ -558,6 +561,8 @@ Bug reports, criticism of the method and runs on real data are all welcome, and 
 The most useful thing anyone can send is a run on real sequencing data, including one that found nothing. There is an [issue template](https://github.com/iraajgangavaram/hgt-site/issues/new?template=real_data_report.yml) for it that asks about the sample and the output and nothing about the data itself. Reports that go into the documentation are credited by name.
 
 If hgt-site is useful to you, starring the repository helps other people find it.
+
+If you tried the tool, optional [first-run feedback](https://github.com/iraajgangavaram/hgt-site/issues/new?template=first_run_feedback.yml) asks what you were trying to do and how setup went. It does not request sequence files or sample identifiers.
 
 ## Use of generative AI
 

@@ -4,6 +4,8 @@
 
 hgt-site is available on [usegalaxy.eu](https://usegalaxy.eu/?tool_id=toolshed.g2.bx.psu.edu%2Frepos%2Fiuc%2Fhgt_site%2Fhgt_site_call), so you can run it through a web interface without using a command line or installing software on your computer. In Galaxy, provide a host-aligned BAM or SAM and either per-read taxonomic classifications or a known donor FASTA; the tool returns a candidate-sites table, BED, and VCF. You can also install the wrapper on another Galaxy server from the [Galaxy Tool Shed](https://toolshed.g2.bx.psu.edu/view/iuc/hgt_site).
 
+Follow the [Galaxy quickstart](galaxy-quickstart.md) to try the interface with the wrapper's small synthetic example, or print the [one-page lab handout](lab-handout.pdf).
+
 ## Performance at a glance
 
 In the published benchmark, the site-calling step took a median of 2.7 seconds on a 2.1-million-read sample after host alignment; running Kraken2 on the unmapped reads brought the measured post-alignment total to 15 seconds. These timings came from five runs on one 2-core machine, so your results will vary with the input and hardware. The [benchmark page](benchmarks.md#speed) includes the scaling measurements and full setup.
