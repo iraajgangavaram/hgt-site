@@ -42,6 +42,12 @@ Most of the positions they point to are library artefacts. This tells you which 
   <a href="#citation">Citation</a>
 </p>
 
+### Choose how to try hgt-site
+
+- **No local installation:** [Run the synthetic example in Galaxy](https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/) in your browser.
+- **Guided notebook:** [Open the quickstart in Google Colab](https://colab.research.google.com/github/iraajgangavaram/hgt-site/blob/main/examples/quickstart.ipynb).
+- **Use it locally:** Install with [Bioconda](https://bioconda.github.io/recipes/hgt-site/README.html) or run `pip install hgt-site` from PyPI.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.svg">
