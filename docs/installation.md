@@ -14,7 +14,7 @@ If you want a browser interface for your own files without uploading them to a G
 hgt-site gui
 ```
 
-hgt-site opens a local page where you can choose a BAM, CRAM or SAM alignment and provide existing per-read classifications, a donor FASTA, or a local Kraken2 database. You can also add optional reference, annotation, control and exclusion files. The interface calls the same `hgt-site call` or `hgt-site run` command as the terminal workflow; the scientific method and defaults are unchanged. Kraken2 must be installed and available on `PATH` when using a database.
+hgt-site opens a local page where you can either click **Try synthetic demo** or choose a BAM, CRAM or SAM alignment and provide existing per-read classifications, a donor FASTA, or a local Kraken2 database. The demo generates a small example with known insertion sites and needs no input files or database; its results include the known sites as a BED file. You can also add optional reference, annotation, control and exclusion files for your own analysis. The interface calls the same `hgt-site call` or `hgt-site run` command as the terminal workflow; the scientific method and defaults are unchanged. Kraken2 must be installed and available on `PATH` when using a database.
 
 The interface listens on `127.0.0.1` only. Selected files are streamed to a temporary folder on your computer, analysis runs locally, and the results are offered as a ZIP bundle, TSV and searchable HTML report. Stop the interface with Ctrl+C in the terminal; temporary inputs and outputs are removed when it exits. Use `hgt-site gui --no-browser` to print the local URL without opening it, or `hgt-site gui --port 8080` to choose a port.
 

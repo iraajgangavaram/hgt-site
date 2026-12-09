@@ -67,6 +67,8 @@ def test_interface_is_local_and_uses_no_external_assets(local_server):
     assert "Local processing" in page
     assert "__TOKEN__" not in page
     assert "https://" not in page
+    assert "Try synthetic demo" in page
+    assert "No input files or Kraken2 database needed" in page
     connection.close()
 
 
@@ -137,6 +139,35 @@ def test_local_gui_runs_synthetic_analysis_and_serves_results(tmp_path, local_se
     assert status == 200 and content_type == "application/zip"
     with zipfile.ZipFile(BytesIO(bundle)) as archive:
         assert {"ui-test.tsv", "ui-test.bed", "ui-test.html"} <= set(archive.namelist())
+
+
+def test_gui_demo_generates_known_truth_and_downloadable_report(local_server):
+    status, body, _ = _request(local_server, "POST", "demo")
+    assert status == 202
+    result = json.loads(body)
+    job_id = result["job_id"]
+
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        status, body, _ = _request(local_server, "GET", f"jobs/{job_id}/status")
+        state = json.loads(body)
+        if state["status"] in {"complete", "failed"}:
+            break
+        time.sleep(0.1)
+    assert state["status"] == "complete", state
+    assert state["demo"] is True
+    assert state["truth"] == "hgt-site-demo.truth.bed"
+
+    status, truth, _ = _request(local_server, "GET", f"jobs/{job_id}/file/{state['truth']}")
+    assert status == 200
+    assert truth.strip()
+
+    status, bundle, content_type = _request(local_server, "GET", f"jobs/{job_id}/file/{state['archive']}")
+    assert status == 200 and content_type == "application/zip"
+    with zipfile.ZipFile(BytesIO(bundle)) as archive:
+        names = set(archive.namelist())
+        assert {"hgt-site-demo.tsv", "hgt-site-demo.html", "hgt-site-demo.truth.bed", "hgt-site-demo-README.txt"} <= names
+        assert b"synthetic" in archive.read("hgt-site-demo-README.txt")
 
 
 def test_gui_rejects_invalid_port(capsys):
