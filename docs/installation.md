@@ -6,6 +6,18 @@ hgt-site is available on [usegalaxy.eu](https://usegalaxy.eu/?tool_id=toolshed.g
 
 Follow the [Galaxy quickstart](galaxy-quickstart.md) to try the interface with the wrapper's small synthetic example, or print the [one-page lab handout](lab-handout.pdf).
 
+## Run in a browser on your computer
+
+If you want a browser interface for your own files without uploading them to a Galaxy server, install hgt-site locally and run:
+
+```bash
+hgt-site gui
+```
+
+hgt-site opens a local page where you can choose a BAM, CRAM or SAM alignment and provide existing per-read classifications, a donor FASTA, or a local Kraken2 database. You can also add optional reference, annotation, control and exclusion files. The interface calls the same `hgt-site call` or `hgt-site run` command as the terminal workflow; the scientific method and defaults are unchanged. Kraken2 must be installed and available on `PATH` when using a database.
+
+The interface listens on `127.0.0.1` only. Selected files are streamed to a temporary folder on your computer, analysis runs locally, and the results are offered as a ZIP bundle, TSV and searchable HTML report. Stop the interface with Ctrl+C in the terminal; temporary inputs and outputs are removed when it exits. Use `hgt-site gui --no-browser` to print the local URL without opening it, or `hgt-site gui --port 8080` to choose a port.
+
 ## Performance at a glance
 
 In the published benchmark, the site-calling step took a median of 2.7 seconds on a 2.1-million-read sample after host alignment; running Kraken2 on the unmapped reads brought the measured post-alignment total to 15 seconds. These timings came from five runs on one 2-core machine, so your results will vary with the input and hardware. The [benchmark page](benchmarks.md#speed) includes the scaling measurements and full setup.

@@ -25,6 +25,7 @@ If the foreign DNA is something you put there, `--donor` takes its sequence dire
 - Groups the reads that point at the same host position, and tests each group against the number of chance chimeras expected there.
 - Gives the junction to the base pair where reads cross it.
 - Writes a table, a BED file, a VCF file, a MultiQC summary and a standalone HTML report.
+- Runs from a local browser interface with `hgt-site gui`; files stay on your computer.
 - Takes about 3 seconds on a sample of 2.1 million reads once the reads are aligned and classified.
 - Handles bacterial and viral insertions, and vectors or transgenes given the construct's sequence.
 
@@ -35,6 +36,8 @@ When a sample is aligned to its host genome, some reads do not map. Kraken2 ofte
 A pair where one mate maps to the host and the other is foreign therefore does not show an integration on its own. The useful signal is several such pairs, from the same foreign taxon, pointing at the same host position.
 
 ## Getting started
+
+Prefer a browser to a command line? After installing hgt-site, run `hgt-site gui` for a local interface that analyses files on your computer. See [the local browser interface instructions](installation.md#run-in-a-browser-on-your-computer). For a no-install synthetic example, use the [Galaxy quickstart](galaxy-quickstart.md).
 
 On your own data, with a host alignment and a Kraken2 database:
 

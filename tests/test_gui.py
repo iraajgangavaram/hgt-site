@@ -1,0 +1,144 @@
+"""Tests for the local browser interface, including a complete synthetic run."""
+
+import http.client
+import json
+import threading
+import time
+import zipfile
+from http.server import ThreadingHTTPServer
+from io import BytesIO
+
+import pytest
+
+from hgt_site.cli import main
+from hgt_site.gui import _GUIState, _build_command, _handler, _safe_output_name
+from hgt_site.simulate import SimConfig, simulate
+
+
+@pytest.fixture
+def local_server(tmp_path):
+    token = "test-token-with-enough-randomness"
+    state = _GUIState(tmp_path, token, 0)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _handler(state))
+    server.daemon_threads = True
+    state.port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield state
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def _request(state, method, path, body=None, headers=None):
+    connection = http.client.HTTPConnection("127.0.0.1", state.port, timeout=10)
+    request_headers = {"Origin": f"http://127.0.0.1:{state.port}"}
+    if method in {"POST", "PUT"}:
+        request_headers["X-HGT-Token"] = state.token
+    request_headers.update(headers or {})
+    connection.request(method, f"/{state.token}/api/{path}", body=body, headers=request_headers)
+    response = connection.getresponse()
+    content = response.read()
+    status = response.status
+    content_type = response.getheader("Content-Type", "")
+    connection.close()
+    return status, content, content_type
+
+
+def _upload(state, job_id, slot, filename, content):
+    return _request(
+        state,
+        "PUT",
+        f"jobs/{job_id}/upload/{slot}",
+        body=content,
+        headers={"Content-Type": "application/octet-stream", "X-File-Name": filename},
+    )
+
+
+def test_interface_is_local_and_uses_no_external_assets(local_server):
+    connection = http.client.HTTPConnection("127.0.0.1", local_server.port, timeout=10)
+    connection.request("GET", f"/{local_server.token}/",
+                      headers={"Host": f"127.0.0.1:{local_server.port}"})
+    response = connection.getresponse()
+    page = response.read().decode()
+    assert response.status == 200
+    assert "Local processing" in page
+    assert "__TOKEN__" not in page
+    assert "https://" not in page
+    connection.close()
+
+
+def test_gui_rejects_cross_origin_mutations(local_server):
+    connection = http.client.HTTPConnection("127.0.0.1", local_server.port, timeout=10)
+    connection.request(
+        "POST", f"/{local_server.token}/api/jobs", body="{}",
+        headers={"Host": f"127.0.0.1:{local_server.port}", "Origin": "http://example.org",
+                 "Content-Type": "application/json", "X-HGT-Token": local_server.token},
+    )
+    response = connection.getresponse()
+    assert response.status == 403
+    assert "could not be verified" in response.read().decode()
+    connection.close()
+    assert not local_server.jobs
+
+
+def test_gui_rejects_unsafe_output_names():
+    for invalid in ("../sites", "two words", ".", "", "bad/name"):
+        with pytest.raises(ValueError):
+            _safe_output_name(invalid)
+    assert _safe_output_name("sample-1.test") == "sample-1.test"
+
+
+def test_call_command_requires_one_classification_source(tmp_path):
+    bam = tmp_path / "sample.sam"
+    bam.touch()
+    job = {"directory": tmp_path, "uploads": {"bam": [{"path": bam, "name": "sample.sam"}]}}
+    with pytest.raises(ValueError, match="classification files, or one donor FASTA"):
+        _build_command(job, {"mode": "call", "host_taxid": "9606", "threads": "1"})
+
+
+def test_local_gui_runs_synthetic_analysis_and_serves_results(tmp_path, local_server):
+    prefix = tmp_path / "input-example"
+    simulate(prefix, SimConfig(n_chroms=1, chrom_length=30_000, n_insertions=2,
+                               coverage=12, contaminant_pairs=80, chimera_pairs=20, seed=7))
+    job_status, job_body, _ = _request(local_server, "POST", "jobs", body=b"{}",
+                                      headers={"Content-Type": "application/json"})
+    assert job_status == 201
+    job_id = json.loads(job_body)["job_id"]
+
+    bam = _upload(local_server, job_id, "bam", "sample.sam", (tmp_path / "input-example.sam").read_bytes())
+    classes = _upload(local_server, job_id, "classifications", "sample.kraken2.txt",
+                      (tmp_path / "input-example.kraken2.txt").read_bytes())
+    assert bam[0] == classes[0] == 201
+
+    options = {"mode": "call", "host_taxid": "9606", "threads": "1", "output_name": "ui-test",
+               "classifier": "auto", "bed": True, "vcf": False, "multiqc": False}
+    status, body, _ = _request(local_server, "POST", f"jobs/{job_id}/run", body=json.dumps(options),
+                               headers={"Content-Type": "application/json"})
+    assert status == 202, body.decode()
+
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        status, body, _ = _request(local_server, "GET", f"jobs/{job_id}/status")
+        state = json.loads(body)
+        if state["status"] in {"complete", "failed"}:
+            break
+        time.sleep(0.1)
+    assert state["status"] == "complete", state
+    assert "candidate sites" in state["log"]
+
+    status, report, content_type = _request(local_server, "GET", f"jobs/{job_id}/file/ui-test.html")
+    assert status == 200 and content_type.startswith("text/html")
+    assert b"candidate sites" in report
+
+    status, bundle, content_type = _request(local_server, "GET", f"jobs/{job_id}/file/ui-test-results.zip")
+    assert status == 200 and content_type == "application/zip"
+    with zipfile.ZipFile(BytesIO(bundle)) as archive:
+        assert {"ui-test.tsv", "ui-test.bed", "ui-test.html"} <= set(archive.namelist())
+
+
+def test_gui_rejects_invalid_port(capsys):
+    assert main(["gui", "--port", "-1", "--no-browser"]) == 1
+    assert "Port must be between" in capsys.readouterr().err

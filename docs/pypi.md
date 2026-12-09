@@ -11,6 +11,7 @@ Nanopore and PacBio alignments are also supported when you know the donor sequen
 - **The gene at each site**, with `--annotation` and a GTF or GFF3.
 - **`hgt-site selftest`** proves the installation works on data with known answers, in a few seconds, with no database and no network.
 - **One command** from a BAM and a Kraken2 database, with `hgt-site run`.
+- **Local browser interface.** Run `hgt-site gui` to select files and analyse them on your computer without entering analysis commands.
 
 In benchmarks on real human and bacterial genomes with added contamination, hgt-site reported no false sites across 18 runs on fresh random seeds, 364 calls in all, while keeping every position with enough read support gave 24,861 sites of which 390 were real. On a sample of 2.1 million reads it took about 3 seconds once the reads were aligned and classified, against about 2.5 minutes for LGTSeek.
 
@@ -23,6 +24,14 @@ pip install hgt-site
 or, with conda, `conda install -c conda-forge -c bioconda hgt-site`.
 
 ## Usage
+
+To use the local browser interface:
+
+```bash
+hgt-site gui
+```
+
+It opens a page served from `127.0.0.1`; uploaded inputs stay on your computer and temporary files are removed when the interface stops. See the [local browser interface guide](https://iraajgangavaram.github.io/hgt-site/installation/#run-in-a-browser-on-your-computer).
 
 ```bash
 hgt-site run \

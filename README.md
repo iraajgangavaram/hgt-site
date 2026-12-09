@@ -46,13 +46,12 @@ Most of the positions they point to are library artefacts. This tells you which 
 
 - **No local installation:** [Run the synthetic example in Galaxy](https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/) in your browser.
 - **Guided notebook:** [Open the quickstart in Google Colab](https://colab.research.google.com/github/iraajgangavaram/hgt-site/blob/main/examples/quickstart.ipynb).
+- **Use your own data without a command line:** Install hgt-site, then run the local browser interface:
+  ```bash
+  hgt-site gui
+  ```
+  Your files stay on this computer; see the [local browser interface guide](docs/installation.md#run-in-a-browser-on-your-computer).
 - **Use it from a terminal or pipeline:** Install with [Bioconda](https://bioconda.github.io/recipes/hgt-site/README.html) or run `pip install hgt-site` from PyPI.
-
-For a local browser interface with your own data, install hgt-site and run:
-
-```bash
-hgt-site gui
-```
 
 <p align="center">
   <picture>
@@ -80,7 +79,7 @@ chr21_20M  2646531  2646869  2646659          4            5        562        3
 
 Every candidate stays in the table with the reason it failed, so you can see what was considered and rejected. Full options under [Usage](#usage).
 
-Prefer a web interface? [Try the synthetic example in Galaxy](https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/) or download the [one-page lab handout](docs/lab-handout.pdf). The walkthrough below shows the browser workflow from upload to results.
+Prefer a web interface? Run [`hgt-site gui`](docs/installation.md#run-in-a-browser-on-your-computer) to analyse files on your own computer, or [try the synthetic example in Galaxy](https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/) without installing hgt-site. You can also download the [one-page lab handout](docs/lab-handout.pdf). The walkthrough below shows the Galaxy workflow from upload to results.
 
 <p align="center">
   <a href="https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/">
@@ -110,6 +109,7 @@ It is packaged on Bioconda and PyPI, with a container built from the Bioconda re
 - **Three seconds** on a sample of 2.1 million reads, against about 2.5 minutes for LGTSeek.
 - **Compares samples.** `hgt-site cohort` merges the tables from several samples and flags the positions that turn up in all of them, which are nearly always artefacts rather than biology.
 - **Opens results in a browser.** `hgt-site report sample.tsv -o report.html` creates a searchable, standalone report with call summaries and a paginated candidate table. No server or internet connection is needed.
+- **Runs from a local browser.** `hgt-site gui` lets you select input files and run the existing caller without entering analysis commands. It binds to this computer only and removes its temporary work files when stopped.
 - **Checks inputs before analysis.** Invalid numeric options and malformed alignment or site-table rows produce clear errors, and output paths are checked to avoid overwriting inputs.
 - **Installs in one line.** On [Bioconda](https://bioconda.github.io/recipes/hgt-site/README.html) and PyPI, with a Docker and Singularity container built from the Bioconda recipe, so it drops into a pipeline without anything to set up.
 - **Or no installation at all.** It is installed on [usegalaxy.eu](https://usegalaxy.eu/?tool_id=toolshed.g2.bx.psu.edu%2Frepos%2Fiuc%2Fhgt_site%2Fhgt_site_call), so it can be run from a browser with a free account, and any Galaxy server can install it from the Tool Shed.
