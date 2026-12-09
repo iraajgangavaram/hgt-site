@@ -50,7 +50,7 @@ Most of the positions they point to are library artefacts. This tells you which 
   ```bash
   hgt-site gui
   ```
-  Your files stay on this computer; see the [local browser interface guide](docs/installation.md#run-in-a-browser-on-your-computer).
+  The interface also has a built-in synthetic demo with known insertion sites, so you can see results before choosing your own files. Your files stay on this computer; see the [local browser interface guide](docs/installation.md#run-in-a-browser-on-your-computer).
 - **Use it from a terminal or pipeline:** Install with [Bioconda](https://bioconda.github.io/recipes/hgt-site/README.html) or run `pip install hgt-site` from PyPI.
 
 <p align="center">
@@ -109,7 +109,7 @@ It is packaged on Bioconda and PyPI, with a container built from the Bioconda re
 - **Three seconds** on a sample of 2.1 million reads, against about 2.5 minutes for LGTSeek.
 - **Compares samples.** `hgt-site cohort` merges the tables from several samples and flags the positions that turn up in all of them, which are nearly always artefacts rather than biology.
 - **Opens results in a browser.** `hgt-site report sample.tsv -o report.html` creates a searchable, standalone report with call summaries and a paginated candidate table. No server or internet connection is needed.
-- **Runs from a local browser.** `hgt-site gui` lets you select input files and run the existing caller without entering analysis commands. It binds to this computer only and removes its temporary work files when stopped.
+- **Runs from a local browser.** `hgt-site gui` lets you try a synthetic demo with known insertion sites or select your own input files and run the existing caller without entering analysis commands. It binds to this computer only and removes its temporary work files when stopped.
 - **Checks inputs before analysis.** Invalid numeric options and malformed alignment or site-table rows produce clear errors, and output paths are checked to avoid overwriting inputs.
 - **Installs in one line.** On [Bioconda](https://bioconda.github.io/recipes/hgt-site/README.html) and PyPI, with a Docker and Singularity container built from the Bioconda recipe, so it drops into a pipeline without anything to set up.
 - **Or no installation at all.** It is installed on [usegalaxy.eu](https://usegalaxy.eu/?tool_id=toolshed.g2.bx.psu.edu%2Frepos%2Fiuc%2Fhgt_site%2Fhgt_site_call), so it can be run from a browser with a free account, and any Galaxy server can install it from the Tool Shed.

@@ -57,6 +57,12 @@ button:disabled{opacity:.55;cursor:wait}pre{white-space:pre-wrap;overflow-wrap:a
 <body><main>
 <header><h1>Run HGT-Site</h1><p class="muted">Choose your alignment and supporting files, set the basic options, then run the analysis from this browser.</p>
 <p class="notice"><strong>Local processing:</strong> this interface is served only on this computer. Input files are stored in a temporary local folder while it runs and removed when you stop the app. No analysis files are sent to a website.</p></header>
+<section><h2>Try it before choosing your own data</h2>
+<p class="hint">Generate a small, labelled synthetic sample with known insertion sites. No input files or Kraken2 database needed.</p>
+<button id="demo-button" type="button">Try synthetic demo</button>
+<p id="progress" class="muted" aria-live="polite"></p><p id="error" class="error" role="alert"></p>
+<div id="results" class="hidden"><h2>Analysis log</h2><pre id="log"></pre><div class="links" id="downloads"></div></div>
+</section>
 <form id="analysis-form">
 <section><h2>1. Inputs</h2>
 <label for="mode">How will you provide foreign-read information?</label>
@@ -105,8 +111,6 @@ button:disabled{opacity:.55;cursor:wait}pre{white-space:pre-wrap;overflow-wrap:a
 <label class="check"><input id="make-multiqc" type="checkbox"> Include MultiQC summary</label>
 <p class="hint">The results bundle also includes the candidate TSV and a searchable HTML report.</p>
 <button id="run-button" type="submit">Run HGT-Site</button>
-<p id="progress" class="muted" aria-live="polite"></p><p id="error" class="error" role="alert"></p>
-<div id="results" class="hidden"><h2>Analysis log</h2><pre id="log"></pre><div class="links" id="downloads"></div></div>
 </section>
 </form>
 <p class="muted">Keep this browser tab open until the run finishes. Stop the interface with Ctrl+C in the terminal; its temporary work files will then be removed.</p>
@@ -150,17 +154,29 @@ async function poll(job){
  const response=await fetch(`${API}/jobs/${job}/status`,{headers:{"X-HGT-Token":TOKEN}});const state=await response.json();
  document.getElementById("results").classList.remove("hidden");document.getElementById("log").textContent=state.log||"";
  if(state.status==="running"||state.status==="queued"){document.getElementById("progress").textContent=state.status==="queued"?"Starting the analysis…":"Analysis running. This can take a while for large alignments.";setTimeout(()=>poll(job).catch(showError),1300);return;}
- const button=document.getElementById("run-button");button.disabled=false;
+ document.getElementById("run-button").disabled=false;document.getElementById("demo-button").disabled=false;
  if(state.status==="complete"){
-  document.getElementById("progress").textContent="Analysis complete.";
+  document.getElementById("progress").textContent=state.demo?"Synthetic demo complete. These results come from generated example data.":"Analysis complete.";
   const links=document.getElementById("downloads");links.replaceChildren();
-  [["Download all results (.zip)","results.zip"],["View searchable report","report.html"],["Download candidate table (.tsv)",state.table]].forEach(([label,file])=>{const a=document.createElement("a");a.textContent=label;a.href=`${API}/jobs/${job}/file/${encodeURIComponent(file)}`;if(file==="report.html")a.target="_blank";links.append(a);});
+  const downloads=[["Download all results (.zip)",state.archive],["View searchable report",state.report],["Download candidate table (.tsv)",state.table]];
+  if(state.demo)downloads.push(["Download known insertion sites (.bed)",state.truth]);
+  downloads.forEach(([label,file])=>{const a=document.createElement("a");a.textContent=label;a.href=`${API}/jobs/${job}/file/${encodeURIComponent(file)}`;if(file===state.report)a.target="_blank";links.append(a);});
  }else{document.getElementById("progress").textContent="Analysis failed. See the log below.";document.getElementById("error").textContent=state.error||"HGT-Site returned an error.";}
 }
-function showError(error){document.getElementById("error").textContent=error.message||String(error);document.getElementById("run-button").disabled=false;}
+function showError(error){document.getElementById("error").textContent=error.message||String(error);document.getElementById("run-button").disabled=false;document.getElementById("demo-button").disabled=false;}
+document.getElementById("demo-button").addEventListener("click",async()=>{
+ document.getElementById("demo-button").disabled=true;document.getElementById("run-button").disabled=true;
+ document.getElementById("error").textContent="";document.getElementById("results").classList.add("hidden");
+ document.getElementById("progress").textContent="Generating the synthetic example…";
+ try{
+  const response=await fetch(`${API}/demo`,{method:"POST",headers:{"X-HGT-Token":TOKEN}});
+  if(!response.ok)throw new Error(await response.text());const result=await response.json();await poll(result.job_id);
+ }catch(error){showError(error);}
+});
 form.addEventListener("submit",async event=>{
  event.preventDefault();const button=document.getElementById("run-button");button.disabled=true;document.getElementById("error").textContent="";
  document.getElementById("results").classList.add("hidden");
+ document.getElementById("progress").scrollIntoView({behavior:"smooth",block:"center"});
  try{
   const job=await createJob(), files=[];
   for(const slot of ["bam","classifications","donor","reference","annotation","control","exclude-regions","nodes","index"]){
@@ -334,22 +350,69 @@ def _run_job(state: _GUIState, job_id: str, command: list[str], prefix: str) -> 
             return_code = _run_logged(state, job, command, log, environment)
             if return_code:
                 raise RuntimeError(f"HGT-Site exited with code {return_code}.")
-            table = job["directory"] / "results" / f"{prefix}.tsv"
-            report = job["directory"] / "results" / f"{prefix}.html"
-            report_command = [sys.executable, "-m", "hgt_site", "report", str(table), "--output", str(report)]
-            return_code = _run_logged(state, job, report_command, log, environment)
-            if return_code:
-                raise RuntimeError(f"HGT-Site report generation exited with code {return_code}.")
-
-        results = job["directory"] / "results"
-        archive = results / f"{prefix}-results.zip"
-        output_files = sorted(path for path in results.iterdir() if path.is_file() and path != archive)
-        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
-            for path in output_files:
-                bundle.write(path, arcname=path.name)
+            _finish_job(state, job, prefix, log, environment)
+    except Exception as problem:
         with state.lock:
-            job.update(status="complete", table=table.name,
-                       files=[path.name for path in output_files] + [archive.name], error="")
+            job.update(status="failed", error=str(problem), files=[])
+
+
+def _finish_job(state: _GUIState, job: dict, prefix: str, log, environment: dict) -> None:
+    results = job["directory"] / "results"
+    table = results / f"{prefix}.tsv"
+    report = results / f"{prefix}.html"
+    report_command = [sys.executable, "-m", "hgt_site", "report", str(table), "--output", str(report)]
+    return_code = _run_logged(state, job, report_command, log, environment)
+    if return_code:
+        raise RuntimeError(f"HGT-Site report generation exited with code {return_code}.")
+    archive = results / f"{prefix}-results.zip"
+    output_files = sorted(path for path in results.iterdir() if path.is_file() and path != archive)
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+        for path in output_files:
+            bundle.write(path, arcname=path.name)
+    with state.lock:
+        job.update(status="complete", table=table.name, report=report.name, archive=archive.name,
+                   truth=f"{prefix}.truth.bed" if job.get("demo") else None,
+                   files=[path.name for path in output_files] + [archive.name], error="")
+
+
+def _run_demo_job(state: _GUIState, job_id: str) -> None:
+    with state.lock:
+        job = state.jobs[job_id]
+        if state.closing:
+            job.update(status="failed", error="The local interface is stopping.", files=[])
+            return
+        job["status"] = "running"
+    prefix = "hgt-site-demo"
+    input_prefix = job["directory"] / "input" / "synthetic"
+    results = job["directory"] / "results"
+    results.mkdir(exist_ok=True)
+    try:
+        environment = os.environ.copy()
+        package_root = str(Path(__file__).resolve().parent.parent)
+        environment["PYTHONPATH"] = os.pathsep.join(
+            item for item in (package_root, environment.get("PYTHONPATH", "")) if item
+        )
+        with (job["directory"] / "run.log").open("w", encoding="utf-8") as log:
+            simulate_command = [sys.executable, "-m", "hgt_site", "simulate", "--output-prefix", str(input_prefix)]
+            return_code = _run_logged(state, job, simulate_command, log, environment)
+            if return_code:
+                raise RuntimeError(f"Synthetic data generation exited with code {return_code}.")
+            table = results / f"{prefix}.tsv"
+            call_command = [
+                sys.executable, "-m", "hgt_site", "call", "--bam", f"{input_prefix}.sam",
+                "--kraken", f"{input_prefix}.kraken2.txt", "--host-taxid", "9606", "--threads", "1",
+                "--output", str(table), "--bed", str(results / f"{prefix}.bed"),
+            ]
+            return_code = _run_logged(state, job, call_command, log, environment)
+            if return_code:
+                raise RuntimeError(f"HGT-Site demo analysis exited with code {return_code}.")
+            shutil.copyfile(f"{input_prefix}.truth.bed", results / f"{prefix}.truth.bed")
+            (results / f"{prefix}-README.txt").write_text(
+                "This bundle contains a synthetic HGT-Site demonstration generated with `hgt-site simulate`.\n"
+                "It does not contain real sequencing data. The .truth.bed file lists the known simulated insertions.\n",
+                encoding="utf-8",
+            )
+            _finish_job(state, job, prefix, log, environment)
     except Exception as problem:
         with state.lock:
             job.update(status="failed", error=str(problem), files=[])
@@ -431,8 +494,10 @@ def _handler(state: _GUIState):
                 if job is None:
                     self._json(404, {"error": "Analysis session not found."})
                     return
-                self._json(200, {"status": job["status"], "log": _tail(job["directory"] / "run.log"),
-                                 "table": job.get("table"), "error": job.get("error", "")})
+                self._json(200, {"status": job["status"], "demo": job.get("demo", False),
+                                 "log": _tail(job["directory"] / "run.log"), "table": job.get("table"),
+                                 "report": job.get("report"), "archive": job.get("archive"),
+                                 "truth": job.get("truth"), "error": job.get("error", "")})
                 return
             if route and len(route) == 4 and route[0] == "jobs" and route[2] == "file":
                 self._serve_result(route[1], route[3])
@@ -454,6 +519,9 @@ def _handler(state: _GUIState):
                     state.jobs[job_id] = {"id": job_id, "directory": directory, "uploads": {}, "status": "ready"}
                 self._json(201, {"job_id": job_id})
                 return
+            if route == ("demo",):
+                self._start_demo()
+                return
             if route and len(route) == 3 and route[0] == "jobs" and route[2] == "run":
                 self._start_job(route[1])
                 return
@@ -471,6 +539,22 @@ def _handler(state: _GUIState):
         def _get_job(self, job_id: str):
             with state.lock:
                 return state.jobs.get(job_id)
+
+        def _start_demo(self):
+            job_id = secrets.token_urlsafe(18)
+            directory = state.root / job_id
+            with state.lock:
+                if state.closing:
+                    self._json(503, {"error": "The local interface is stopping."})
+                    return
+                (directory / "input").mkdir(parents=True)
+                state.jobs[job_id] = {
+                    "id": job_id, "directory": directory, "uploads": {}, "status": "queued", "demo": True,
+                }
+                thread = threading.Thread(target=_run_demo_job, args=(state, job_id), daemon=True)
+                state.workers.append(thread)
+                thread.start()
+            self._json(202, {"job_id": job_id, "status": "running", "demo": True})
 
         def _upload(self, job_id: str, slot: str):
             job = self._get_job(job_id)

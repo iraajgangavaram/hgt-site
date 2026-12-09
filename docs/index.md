@@ -37,7 +37,7 @@ A pair where one mate maps to the host and the other is foreign therefore does n
 
 ## Getting started
 
-Prefer a browser to a command line? After installing hgt-site, run `hgt-site gui` for a local interface that analyses files on your computer. See [the local browser interface instructions](installation.md#run-in-a-browser-on-your-computer). For a no-install synthetic example, use the [Galaxy quickstart](galaxy-quickstart.md).
+Prefer a browser to a command line? After installing hgt-site, run `hgt-site gui` for a local interface. Try its built-in synthetic example first, or analyse files on your computer; see [the local browser interface instructions](installation.md#run-in-a-browser-on-your-computer). For a no-install synthetic example, use the [Galaxy quickstart](galaxy-quickstart.md).
 
 On your own data, with a host alignment and a Kraken2 database:
 
