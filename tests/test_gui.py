@@ -2,6 +2,9 @@
 
 import http.client
 import json
+import os
+import subprocess
+import sys
 import threading
 import time
 import zipfile
@@ -11,7 +14,7 @@ from io import BytesIO
 import pytest
 
 from hgt_site.cli import main
-from hgt_site.gui import _GUIState, _build_command, _handler, _safe_output_name
+from hgt_site.gui import _GUIState, _JobCancelled, _build_command, _handler, _run_logged, _safe_output_name
 from hgt_site.simulate import SimConfig, simulate
 
 
@@ -69,6 +72,8 @@ def test_interface_is_local_and_uses_no_external_assets(local_server):
     assert "https://" not in page
     assert "Try synthetic demo" in page
     assert "No input files or Kraken2 database needed" in page
+    assert "Cancel analysis" in page
+    assert "preflight" in page
     connection.close()
 
 
@@ -117,6 +122,10 @@ def test_local_gui_runs_synthetic_analysis_and_serves_results(tmp_path, local_se
 
     options = {"mode": "call", "host_taxid": "9606", "threads": "1", "output_name": "ui-test",
                "classifier": "auto", "bed": True, "vcf": False, "multiqc": False}
+    status, body, _ = _request(local_server, "POST", f"jobs/{job_id}/preflight", body=json.dumps(options),
+                               headers={"Content-Type": "application/json"})
+    assert status == 200, body.decode()
+    assert json.loads(body)["ok"] is True
     status, body, _ = _request(local_server, "POST", f"jobs/{job_id}/run", body=json.dumps(options),
                                headers={"Content-Type": "application/json"})
     assert status == 202, body.decode()
@@ -129,6 +138,7 @@ def test_local_gui_runs_synthetic_analysis_and_serves_results(tmp_path, local_se
             break
         time.sleep(0.1)
     assert state["status"] == "complete", state
+    assert state["stage"] == "Building searchable report"
     assert "candidate sites" in state["log"]
 
     status, report, content_type = _request(local_server, "GET", f"jobs/{job_id}/file/ui-test.html")
@@ -168,6 +178,57 @@ def test_gui_demo_generates_known_truth_and_downloadable_report(local_server):
         names = set(archive.namelist())
         assert {"hgt-site-demo.tsv", "hgt-site-demo.html", "hgt-site-demo.truth.bed", "hgt-site-demo-README.txt"} <= names
         assert b"synthetic" in archive.read("hgt-site-demo-README.txt")
+
+
+def test_preflight_reports_malformed_alignment_before_starting(local_server):
+    status, body, _ = _request(local_server, "POST", "jobs", body=b"{}",
+                               headers={"Content-Type": "application/json"})
+    job_id = json.loads(body)["job_id"]
+    assert _upload(local_server, job_id, "bam", "broken.sam", b"not a SAM file\n")[0] == 201
+    assert _upload(local_server, job_id, "classifications", "calls.tsv", b"read1\t562\n")[0] == 201
+    options = {"mode": "call", "host_taxid": "9606", "threads": "1"}
+    status, body, _ = _request(local_server, "POST", f"jobs/{job_id}/preflight", body=json.dumps(options),
+                               headers={"Content-Type": "application/json"})
+    result = json.loads(body)
+    assert status == 200
+    assert result["ok"] is False
+    assert any("Could not read the alignment" in error for error in result["errors"])
+    assert local_server.jobs[job_id]["status"] == "ready"
+
+    invalid_options = {**options, "max_qvalue": "not-a-number"}
+    status, body, _ = _request(local_server, "POST", f"jobs/{job_id}/preflight", body=json.dumps(invalid_options),
+                               headers={"Content-Type": "application/json"})
+    assert status == 200
+    assert "numeric options have an invalid value" in json.loads(body)["errors"][0]
+
+
+def test_cancel_endpoint_stops_running_worker(local_server):
+    status, body, _ = _request(local_server, "POST", "jobs", body=b"{}",
+                               headers={"Content-Type": "application/json"})
+    job_id = json.loads(body)["job_id"]
+    job = local_server.jobs[job_id]
+    job["status"] = "running"
+
+    def worker():
+        try:
+            with (job["directory"] / "cancel.log").open("w") as log:
+                _run_logged(local_server, job, [sys.executable, "-c", "import time; time.sleep(30)"],
+                            log, os.environ.copy(), "Long test process")
+        except _JobCancelled:
+            with local_server.lock:
+                job.update(status="cancelled", stage="Cancelled")
+
+    thread = threading.Thread(target=worker)
+    thread.start()
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and not job.get("process"):
+        time.sleep(0.02)
+    assert job.get("process") is not None
+    status, body, _ = _request(local_server, "POST", f"jobs/{job_id}/cancel")
+    assert status == 202
+    thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert job["status"] == "cancelled"
 
 
 def test_gui_rejects_invalid_port(capsys):
