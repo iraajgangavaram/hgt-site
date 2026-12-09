@@ -42,9 +42,17 @@ Most of the positions they point to are library artefacts. This tells you which 
   <a href="#citation">Citation</a>
 </p>
 
+<p align="center">
+  <a href="https://usegalaxy.eu/?tool_id=toolshed.g2.bx.psu.edu%2Frepos%2Fiuc%2Fhgt_site%2Fhgt_site_call"><img alt="Try HGT-Site with a gene of interest (GOI) in Galaxy" src="https://img.shields.io/badge/Try%20a%20GOI%20in%20Galaxy-Open%20HGT--Site-2a78d6?style=for-the-badge"></a>
+</p>
+
 ### Choose how to try hgt-site
 
 - **No local installation:** [Run the synthetic example in Galaxy](https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/) in your browser.
+- **Find a gene or sequence of interest (GOI):** [Open HGT-Site in Galaxy](https://usegalaxy.eu/?tool_id=toolshed.g2.bx.psu.edu%2Frepos%2Fiuc%2Fhgt_site%2Fhgt_site_call), choose **A sequence I already have**, and upload its FASTA. HGT-Site searches for that sequence without a classifier or Kraken2 database. For local use, install hgt-site and run:
+  ```bash
+  hgt-site call --bam sample.bam --donor goi.fa --host-taxid 9606 -o goi-sites.tsv
+  ```
 - **Guided notebook:** [Open the quickstart in Google Colab](https://colab.research.google.com/github/iraajgangavaram/hgt-site/blob/main/examples/quickstart.ipynb).
 - **Use your own data without a command line:** Install hgt-site, then run the local browser interface:
   ```bash
