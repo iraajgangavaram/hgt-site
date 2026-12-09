@@ -6,7 +6,7 @@
 </h1>
 
 <p align="center"><b>Your host sequencing data has bacterial or viral reads in it.<br>
-Most of the positions they point to are library artefacts. This tells you which ones are not.</b></p>
+HGT-Site tests candidate insertion sites against the expected background and highlights those with stronger evidence than chance alone.</b></p>
 
 <p align="center">
   <picture>
@@ -42,15 +42,23 @@ Most of the positions they point to are library artefacts. This tells you which 
   <a href="#citation">Citation</a>
 </p>
 
+<p align="center">
+  <a href="https://usegalaxy.eu/?tool_id=toolshed.g2.bx.psu.edu%2Frepos%2Fiuc%2Fhgt_site%2Fhgt_site_call"><img alt="Try HGT-Site with a gene of interest (GOI) in Galaxy" src="https://img.shields.io/badge/Try%20a%20GOI%20in%20Galaxy-Open%20HGT--Site-2a78d6?style=for-the-badge"></a>
+</p>
+
 ### Choose how to try hgt-site
 
 - **No local installation:** [Run the synthetic example in Galaxy](https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/) in your browser.
+- **Find a gene or sequence of interest (GOI):** [Open HGT-Site in Galaxy](https://usegalaxy.eu/?tool_id=toolshed.g2.bx.psu.edu%2Frepos%2Fiuc%2Fhgt_site%2Fhgt_site_call), choose **A sequence I already have**, and upload its FASTA. HGT-Site searches for that sequence without a classifier or Kraken2 database. For local use, install hgt-site and run:
+  ```bash
+  hgt-site call --bam sample.bam --donor goi.fa --host-taxid 9606 -o goi-sites.tsv
+  ```
 - **Guided notebook:** [Open the quickstart in Google Colab](https://colab.research.google.com/github/iraajgangavaram/hgt-site/blob/main/examples/quickstart.ipynb).
-- **Use your own data without a command line:** Install hgt-site, then run the local browser interface:
+- **Use your own data without a command line:** Install hgt-site, then run the local browser interface on your computer, including macOS:
   ```bash
   hgt-site gui
   ```
-  The interface also has a built-in synthetic demo with known insertion sites, so you can see results before choosing your own files. Your files stay on this computer; see the [local browser interface guide](docs/installation.md#run-in-a-browser-on-your-computer).
+  Try the built-in synthetic demo first, or choose your own files. The interface checks inputs before analysis, shows progress and logs, and lets you cancel a run. Files stay on your computer; see the [local browser interface guide](docs/installation.md#run-in-a-browser-on-your-computer).
 - **Use it from a terminal or pipeline:** Install with [Bioconda](https://bioconda.github.io/recipes/hgt-site/README.html) or run `pip install hgt-site` from PyPI.
 
 <p align="center">
