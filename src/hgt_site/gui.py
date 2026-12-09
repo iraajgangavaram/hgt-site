@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import http.server
+import io
 import json
 import os
 import re
 import secrets
+import signal
 import shutil
 import subprocess
 import sys
@@ -15,7 +17,13 @@ import threading
 import urllib.parse
 import webbrowser
 import zipfile
+from contextlib import redirect_stderr
 from pathlib import Path
+
+import pysam
+
+from .classifiers import detect_format
+from .cli import _validate_options, _validate_paths, build_parser
 
 
 _SINGLE_FILE_SLOTS = {
@@ -51,7 +59,7 @@ input[type=file]{width:100%}input[type=text],input[type=number],select{width:min
 .notice{border-left:4px solid #197b63;background:#eaf6f1;padding:.7rem .9rem;border-radius:.2rem}
 button{background:#155e52;color:white;border:0;padding:.7rem 1.1rem;font-weight:650;cursor:pointer}
 button:disabled{opacity:.55;cursor:wait}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101b24;color:#e9f0f5;border-radius:.5rem;padding:1rem;max-height:22rem;overflow:auto}
-.hidden{display:none!important}.links a{display:inline-block;margin:.4rem .7rem .3rem 0}.error{color:#a32f2f;font-weight:600}
+.hidden{display:none!important}.links a{display:inline-block;margin:.4rem .7rem .3rem 0}.error{color:#a32f2f;font-weight:600;white-space:pre-line}
 </style>
 </head>
 <body><main>
@@ -60,7 +68,7 @@ button:disabled{opacity:.55;cursor:wait}pre{white-space:pre-wrap;overflow-wrap:a
 <section><h2>Try it before choosing your own data</h2>
 <p class="hint">Generate a small, labelled synthetic sample with known insertion sites. No input files or Kraken2 database needed.</p>
 <button id="demo-button" type="button">Try synthetic demo</button>
-<p id="progress" class="muted" aria-live="polite"></p><p id="error" class="error" role="alert"></p>
+<p id="progress" class="muted" aria-live="polite"></p><button id="cancel-button" class="hidden" type="button">Cancel analysis</button><p id="error" class="error" role="alert"></p>
 <div id="results" class="hidden"><h2>Analysis log</h2><pre id="log"></pre><div class="links" id="downloads"></div></div>
 </section>
 <form id="analysis-form">
@@ -118,6 +126,7 @@ button:disabled{opacity:.55;cursor:wait}pre{white-space:pre-wrap;overflow-wrap:a
 <script>
 const TOKEN="__TOKEN__", API=`/${TOKEN}/api`;
 const form=document.getElementById("analysis-form"), mode=document.getElementById("mode");
+let activeJobId=null;
 mode.addEventListener("change",()=>{
   document.getElementById("call-inputs").classList.toggle("hidden",mode.value!=="call");
   document.getElementById("run-inputs").classList.toggle("hidden",mode.value!=="run");
@@ -153,7 +162,8 @@ function options(){return {
 async function poll(job){
  const response=await fetch(`${API}/jobs/${job}/status`,{headers:{"X-HGT-Token":TOKEN}});const state=await response.json();
  document.getElementById("results").classList.remove("hidden");document.getElementById("log").textContent=state.log||"";
- if(state.status==="running"||state.status==="queued"){document.getElementById("progress").textContent=state.status==="queued"?"Starting the analysis…":"Analysis running. This can take a while for large alignments.";setTimeout(()=>poll(job).catch(showError),1300);return;}
+ if(["running","queued","cancelling"].includes(state.status)){document.getElementById("progress").textContent=state.status==="cancelling"?"Stopping the analysis…":(state.stage||"Starting the analysis…");const cancel=document.getElementById("cancel-button");cancel.classList.remove("hidden");cancel.disabled=state.status==="cancelling";cancel.textContent=state.status==="cancelling"?"Stopping…":"Cancel analysis";setTimeout(()=>poll(job).catch(showError),1000);return;}
+ activeJobId=null;document.getElementById("cancel-button").classList.add("hidden");document.getElementById("cancel-button").disabled=false;
  document.getElementById("run-button").disabled=false;document.getElementById("demo-button").disabled=false;
  if(state.status==="complete"){
   document.getElementById("progress").textContent=state.demo?"Synthetic demo complete. These results come from generated example data.":"Analysis complete.";
@@ -161,16 +171,18 @@ async function poll(job){
   const downloads=[["Download all results (.zip)",state.archive],["View searchable report",state.report],["Download candidate table (.tsv)",state.table]];
   if(state.demo)downloads.push(["Download known insertion sites (.bed)",state.truth]);
   downloads.forEach(([label,file])=>{const a=document.createElement("a");a.textContent=label;a.href=`${API}/jobs/${job}/file/${encodeURIComponent(file)}`;if(file===state.report)a.target="_blank";links.append(a);});
- }else{document.getElementById("progress").textContent="Analysis failed. See the log below.";document.getElementById("error").textContent=state.error||"HGT-Site returned an error.";}
+ }else if(state.status==="cancelled"){document.getElementById("progress").textContent="Analysis cancelled.";}
+ else{document.getElementById("progress").textContent="Analysis failed. See the log below.";document.getElementById("error").textContent=state.error||"HGT-Site returned an error.";}
 }
-function showError(error){document.getElementById("error").textContent=error.message||String(error);document.getElementById("run-button").disabled=false;document.getElementById("demo-button").disabled=false;}
+function showError(error){document.getElementById("error").textContent=error.message||String(error);document.getElementById("run-button").disabled=false;document.getElementById("demo-button").disabled=false;document.getElementById("cancel-button").classList.add("hidden");activeJobId=null;}
+document.getElementById("cancel-button").addEventListener("click",async()=>{if(!activeJobId)return;const button=document.getElementById("cancel-button");button.disabled=true;button.textContent="Stopping…";document.getElementById("progress").textContent="Requesting cancellation…";try{const response=await fetch(`${API}/jobs/${activeJobId}/cancel`,{method:"POST",headers:{"X-HGT-Token":TOKEN}});if(!response.ok)throw new Error(await response.text());}catch(error){showError(error);}});
 document.getElementById("demo-button").addEventListener("click",async()=>{
  document.getElementById("demo-button").disabled=true;document.getElementById("run-button").disabled=true;
  document.getElementById("error").textContent="";document.getElementById("results").classList.add("hidden");
  document.getElementById("progress").textContent="Generating the synthetic example…";
  try{
   const response=await fetch(`${API}/demo`,{method:"POST",headers:{"X-HGT-Token":TOKEN}});
-  if(!response.ok)throw new Error(await response.text());const result=await response.json();await poll(result.job_id);
+  if(!response.ok)throw new Error(await response.text());const result=await response.json();activeJobId=result.job_id;await poll(result.job_id);
  }catch(error){showError(error);}
 });
 form.addEventListener("submit",async event=>{
@@ -183,9 +195,14 @@ form.addEventListener("submit",async event=>{
    for(const file of selected(slot))files.push({slot,file});
   }
   for(const item of files)await upload(job,item.slot,item.file);
-  document.getElementById("progress").textContent="Starting HGT-Site…";
+  document.getElementById("progress").textContent="Checking files and options…";
+  const checked=await fetch(`${API}/jobs/${job}/preflight`,{method:"POST",headers:{"Content-Type":"application/json","X-HGT-Token":TOKEN},body:JSON.stringify(options())});
+  const preflight=await checked.json();if(!checked.ok)throw new Error(preflight.error||"Input checks failed.");
+  if(preflight.errors?.length)throw new Error("Please fix these issues before running:\n• "+preflight.errors.join("\n• "));
+  if(preflight.warnings?.length)document.getElementById("progress").textContent="Checks passed. Note: "+preflight.warnings.join(" ");
+  else document.getElementById("progress").textContent="Checks passed. Starting HGT-Site…";
   const response=await fetch(`${API}/jobs/${job}/run`,{method:"POST",headers:{"Content-Type":"application/json","X-HGT-Token":TOKEN},body:JSON.stringify(options())});
-  if(!response.ok)throw new Error(await response.text());await poll(job);
+  if(!response.ok)throw new Error((await response.json()).error||"Could not start HGT-Site.");activeJobId=job;await poll(job);
  }catch(error){showError(error);}
 });
 </script>
@@ -202,6 +219,54 @@ class _GUIState:
         self.lock = threading.RLock()
         self.workers: list[threading.Thread] = []
         self.closing = False
+
+
+class _JobCancelled(Exception):
+    """Raised inside a worker after its analysis process was cancelled."""
+
+
+def _preflight(job: dict, options: dict) -> dict:
+    """Check inputs cheaply before starting the potentially long analysis."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    try:
+        command, _ = _build_command(job, options)
+        with redirect_stderr(io.StringIO()):
+            args = build_parser().parse_args(command[3:])
+        _validate_options(args)
+        _validate_paths(args)
+    except SystemExit:
+        return {"ok": False, "errors": ["One or more numeric options have an invalid value. Check the analysis settings."],
+                "warnings": []}
+    except (OSError, TypeError, ValueError) as problem:
+        return {"ok": False, "errors": [str(problem)], "warnings": []}
+
+    alignment = job["uploads"]["bam"][0]["path"]
+    mode = {".sam": "r", ".cram": "rc"}.get(alignment.suffix.lower(), "rb")
+    reference = next((item["path"] for item in job["uploads"].get("reference", [])), None)
+    index = next((item["path"] for item in job["uploads"].get("index", [])), None)
+    try:
+        with pysam.AlignmentFile(str(alignment), mode, reference_filename=str(reference) if reference else None,
+                                 index_filename=str(index) if index else None) as handle:
+            if next(handle.fetch(until_eof=True), None) is None:
+                errors.append("The alignment contains no reads. Choose a non-empty BAM, CRAM or SAM file.")
+            if mode != "r" and not handle.has_index() and not options.get("no_split_reads"):
+                warnings.append("No alignment index was found; exact split-read junction refinement may be unavailable.")
+    except (OSError, ValueError) as problem:
+        errors.append(f"Could not read the alignment: {problem}")
+    if alignment.suffix.lower() == ".cram" and not reference:
+        errors.append("CRAM input requires its reference FASTA. Add it under Optional inputs.")
+
+    for item in job["uploads"].get("classifications", []):
+        try:
+            detected = detect_format(item["path"])
+            if detected == "tsv" and item["path"].stat().st_size == 0:
+                errors.append(f"Classification file {item['name']} is empty.")
+        except (OSError, EOFError, ValueError) as problem:
+            errors.append(f"Could not inspect classification file {item['name']}: {problem}")
+    if options.get("mode") == "run" and not shutil.which("kraken2"):
+        errors.append("Kraken2 was not found on PATH. Install it or switch to uploaded classifications.")
+    return {"ok": not errors, "errors": errors, "warnings": warnings}
 
 
 def _safe_output_name(value: str) -> str:
@@ -312,21 +377,45 @@ def _tail(path: Path, limit: int = 12_000) -> str:
         return ""
 
 
-def _run_logged(state: _GUIState, job: dict, command: list[str], log, environment: dict) -> int:
+def _terminate_process(process: subprocess.Popen, force: bool = False) -> None:
+    """Stop the whole command process group, including any child tools."""
+    if process.poll() is not None:
+        return
+    try:
+        if os.name == "posix":
+            os.killpg(process.pid, signal.SIGKILL if force else signal.SIGTERM)
+        elif force:
+            process.kill()
+        else:
+            process.terminate()
+    except ProcessLookupError:
+        pass
+
+
+def _run_logged(state: _GUIState, job: dict, command: list[str], log, environment: dict,
+                stage: str | None = None) -> int:
     with state.lock:
+        if job.get("cancel_requested"):
+            raise _JobCancelled()
         if state.closing:
             raise RuntimeError("The local interface is stopping.")
-    process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=environment)
+        if stage:
+            job["stage"] = stage
+    process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=environment,
+                               start_new_session=(os.name == "posix"))
     with state.lock:
         job["process"] = process
-        stopping = state.closing
-    if stopping and process.poll() is None:
-        process.terminate()
+        stopping = state.closing or job.get("cancel_requested", False)
+    if stopping:
+        _terminate_process(process)
     return_code = process.wait()
     with state.lock:
         if job.get("process") is process:
             job["process"] = None
         stopping = state.closing
+        cancelled = job.get("cancel_requested", False)
+    if cancelled:
+        raise _JobCancelled()
     if stopping:
         raise RuntimeError("The local interface was stopped before the analysis finished.")
     return return_code
@@ -335,10 +424,14 @@ def _run_logged(state: _GUIState, job: dict, command: list[str], log, environmen
 def _run_job(state: _GUIState, job_id: str, command: list[str], prefix: str) -> None:
     with state.lock:
         job = state.jobs[job_id]
+        if job.get("cancel_requested"):
+            job.update(status="cancelled", stage="Cancelled", error="", files=[])
+            return
         if state.closing:
             job.update(status="failed", error="The local interface is stopping.", files=[])
             return
         job["status"] = "running"
+        job["stage"] = "Preparing analysis"
     log_path = job["directory"] / "run.log"
     try:
         environment = os.environ.copy()
@@ -347,10 +440,15 @@ def _run_job(state: _GUIState, job_id: str, command: list[str], prefix: str) -> 
             item for item in (package_root, environment.get("PYTHONPATH", "")) if item
         )
         with log_path.open("w", encoding="utf-8") as log:
-            return_code = _run_logged(state, job, command, log, environment)
+            stage = ("Extracting and classifying unmapped reads with Kraken2" if command[3] == "run"
+                     else "Calling candidate sites")
+            return_code = _run_logged(state, job, command, log, environment, stage)
             if return_code:
                 raise RuntimeError(f"HGT-Site exited with code {return_code}.")
             _finish_job(state, job, prefix, log, environment)
+    except _JobCancelled:
+        with state.lock:
+            job.update(status="cancelled", stage="Cancelled", error="", files=[])
     except Exception as problem:
         with state.lock:
             job.update(status="failed", error=str(problem), files=[])
@@ -361,7 +459,7 @@ def _finish_job(state: _GUIState, job: dict, prefix: str, log, environment: dict
     table = results / f"{prefix}.tsv"
     report = results / f"{prefix}.html"
     report_command = [sys.executable, "-m", "hgt_site", "report", str(table), "--output", str(report)]
-    return_code = _run_logged(state, job, report_command, log, environment)
+    return_code = _run_logged(state, job, report_command, log, environment, "Building searchable report")
     if return_code:
         raise RuntimeError(f"HGT-Site report generation exited with code {return_code}.")
     archive = results / f"{prefix}-results.zip"
@@ -370,6 +468,8 @@ def _finish_job(state: _GUIState, job: dict, prefix: str, log, environment: dict
         for path in output_files:
             bundle.write(path, arcname=path.name)
     with state.lock:
+        if job.get("cancel_requested"):
+            raise _JobCancelled()
         job.update(status="complete", table=table.name, report=report.name, archive=archive.name,
                    truth=f"{prefix}.truth.bed" if job.get("demo") else None,
                    files=[path.name for path in output_files] + [archive.name], error="")
@@ -378,10 +478,14 @@ def _finish_job(state: _GUIState, job: dict, prefix: str, log, environment: dict
 def _run_demo_job(state: _GUIState, job_id: str) -> None:
     with state.lock:
         job = state.jobs[job_id]
+        if job.get("cancel_requested"):
+            job.update(status="cancelled", stage="Cancelled", error="", files=[])
+            return
         if state.closing:
             job.update(status="failed", error="The local interface is stopping.", files=[])
             return
         job["status"] = "running"
+        job["stage"] = "Generating synthetic example data"
     prefix = "hgt-site-demo"
     input_prefix = job["directory"] / "input" / "synthetic"
     results = job["directory"] / "results"
@@ -394,7 +498,8 @@ def _run_demo_job(state: _GUIState, job_id: str) -> None:
         )
         with (job["directory"] / "run.log").open("w", encoding="utf-8") as log:
             simulate_command = [sys.executable, "-m", "hgt_site", "simulate", "--output-prefix", str(input_prefix)]
-            return_code = _run_logged(state, job, simulate_command, log, environment)
+            return_code = _run_logged(state, job, simulate_command, log, environment,
+                                      "Generating synthetic example data")
             if return_code:
                 raise RuntimeError(f"Synthetic data generation exited with code {return_code}.")
             table = results / f"{prefix}.tsv"
@@ -403,7 +508,8 @@ def _run_demo_job(state: _GUIState, job_id: str) -> None:
                 "--kraken", f"{input_prefix}.kraken2.txt", "--host-taxid", "9606", "--threads", "1",
                 "--output", str(table), "--bed", str(results / f"{prefix}.bed"),
             ]
-            return_code = _run_logged(state, job, call_command, log, environment)
+            return_code = _run_logged(state, job, call_command, log, environment,
+                                      "Calling sites in the synthetic example")
             if return_code:
                 raise RuntimeError(f"HGT-Site demo analysis exited with code {return_code}.")
             shutil.copyfile(f"{input_prefix}.truth.bed", results / f"{prefix}.truth.bed")
@@ -413,6 +519,9 @@ def _run_demo_job(state: _GUIState, job_id: str) -> None:
                 encoding="utf-8",
             )
             _finish_job(state, job, prefix, log, environment)
+    except _JobCancelled:
+        with state.lock:
+            job.update(status="cancelled", stage="Cancelled", error="", files=[])
     except Exception as problem:
         with state.lock:
             job.update(status="failed", error=str(problem), files=[])
@@ -495,6 +604,7 @@ def _handler(state: _GUIState):
                     self._json(404, {"error": "Analysis session not found."})
                     return
                 self._json(200, {"status": job["status"], "demo": job.get("demo", False),
+                                 "stage": job.get("stage", ""),
                                  "log": _tail(job["directory"] / "run.log"), "table": job.get("table"),
                                  "report": job.get("report"), "archive": job.get("archive"),
                                  "truth": job.get("truth"), "error": job.get("error", "")})
@@ -525,6 +635,12 @@ def _handler(state: _GUIState):
             if route and len(route) == 3 and route[0] == "jobs" and route[2] == "run":
                 self._start_job(route[1])
                 return
+            if route and len(route) == 3 and route[0] == "jobs" and route[2] == "preflight":
+                self._preflight_job(route[1])
+                return
+            if route and len(route) == 3 and route[0] == "jobs" and route[2] == "cancel":
+                self._cancel_job(route[1])
+                return
             self._json(404, {"error": "Not found."})
 
         def do_PUT(self):
@@ -550,6 +666,7 @@ def _handler(state: _GUIState):
                 (directory / "input").mkdir(parents=True)
                 state.jobs[job_id] = {
                     "id": job_id, "directory": directory, "uploads": {}, "status": "queued", "demo": True,
+                    "stage": "Queued",
                 }
                 thread = threading.Thread(target=_run_demo_job, args=(state, job_id), daemon=True)
                 state.workers.append(thread)
@@ -607,6 +724,41 @@ def _handler(state: _GUIState):
             uploads.setdefault(slot, []).append({"path": destination, "name": filename})
             self._json(201, {"uploaded": filename, "bytes": length})
 
+        def _preflight_job(self, job_id: str):
+            job = self._get_job(job_id)
+            if job is None:
+                self._json(404, {"error": "Analysis session not found."})
+                return
+            if job["status"] != "ready":
+                self._json(409, {"error": "Inputs can only be checked before analysis starts."})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                options = json.loads(self.rfile.read(length)) if length else {}
+                if not isinstance(options, dict):
+                    raise ValueError("Analysis options must be an object.")
+            except (json.JSONDecodeError, TypeError, ValueError) as problem:
+                self._json(400, {"error": str(problem)})
+                return
+            self._json(200, _preflight(job, options))
+
+        def _cancel_job(self, job_id: str):
+            with state.lock:
+                job = state.jobs.get(job_id)
+                if job is None:
+                    self._json(404, {"error": "Analysis session not found."})
+                    return
+                if job["status"] not in {"queued", "running", "cancelling"}:
+                    self._json(409, {"error": "This analysis is no longer running."})
+                    return
+                job["cancel_requested"] = True
+                job["status"] = "cancelling"
+                job["stage"] = "Stopping analysis"
+                process = job.get("process")
+            if process:
+                _terminate_process(process)
+            self._json(202, {"status": "cancelling"})
+
         def _start_job(self, job_id: str):
             job = self._get_job(job_id)
             if job is None:
@@ -618,6 +770,9 @@ def _handler(state: _GUIState):
                 if not isinstance(options, dict):
                     raise ValueError("Analysis options must be an object.")
                 command, prefix = _build_command(job, options)
+            except SystemExit:
+                self._json(400, {"error": "One or more numeric options have an invalid value. Check the analysis settings."})
+                return
             except (json.JSONDecodeError, TypeError, ValueError, OSError) as problem:
                 self._json(400, {"error": str(problem)})
                 return
@@ -629,6 +784,7 @@ def _handler(state: _GUIState):
                     self._json(409, {"error": "This analysis has already been started."})
                     return
                 job["status"] = "queued"
+                job["stage"] = "Queued"
                 thread = threading.Thread(target=_run_job, args=(state, job_id, command, prefix), daemon=True)
                 state.workers.append(thread)
                 thread.start()
@@ -683,7 +839,7 @@ def launch(port: int = 0, no_browser: bool = False) -> None:
                 processes = [job.get("process") for job in state.jobs.values() if job.get("process")]
             for process in processes:
                 if process.poll() is None:
-                    process.terminate()
+                    _terminate_process(process)
             for worker in workers:
                 worker.join(timeout=5)
             for process in processes:
@@ -691,7 +847,7 @@ def launch(port: int = 0, no_browser: bool = False) -> None:
                     try:
                         process.wait(timeout=2)
                     except subprocess.TimeoutExpired:
-                        process.kill()
+                        _terminate_process(process, force=True)
                         process.wait()
             for worker in workers:
                 worker.join(timeout=2)
