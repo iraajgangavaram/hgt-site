@@ -46,7 +46,13 @@ Most of the positions they point to are library artefacts. This tells you which 
 
 - **No local installation:** [Run the synthetic example in Galaxy](https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/) in your browser.
 - **Guided notebook:** [Open the quickstart in Google Colab](https://colab.research.google.com/github/iraajgangavaram/hgt-site/blob/main/examples/quickstart.ipynb).
-- **Use it locally:** Install with [Bioconda](https://bioconda.github.io/recipes/hgt-site/README.html) or run `pip install hgt-site` from PyPI.
+- **Use it from a terminal or pipeline:** Install with [Bioconda](https://bioconda.github.io/recipes/hgt-site/README.html) or run `pip install hgt-site` from PyPI.
+
+For a local browser interface with your own data, install hgt-site and run:
+
+```bash
+hgt-site gui
+```
 
 <p align="center">
   <picture>
