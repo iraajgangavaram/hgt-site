@@ -219,6 +219,15 @@ def build_parser():
     sim = sub.add_parser("simulate", help="Write a small simulated dataset with known insertion sites")
     sim.add_argument("-o", "--output-prefix", required=True)
     sim.add_argument("--seed", type=int, default=1)
+
+    gui = sub.add_parser(
+        "gui",
+        help="Run HGT-Site from a browser on this computer",
+        description="Start a browser interface bound to this computer only. Uploaded inputs are kept in a temporary "
+                    "local folder and removed when the interface stops.",
+    )
+    gui.add_argument("--port", type=int, default=0, help="Local port to use (default: choose an available port)")
+    gui.add_argument("--no-browser", action="store_true", help="Print the local URL without opening a browser")
     return parser
 
 
@@ -510,6 +519,14 @@ def main(argv=None):
             f"Wrote {args.output_prefix}.sam, .kraken2.txt, .truth.bed and .host.fa ({len(truth)} insertions)",
             file=sys.stderr,
         )
+    elif args.command == "gui":
+        from .gui import launch
+
+        try:
+            launch(args.port, args.no_browser)
+        except (OSError, ValueError) as problem:
+            print(f"ERROR: {problem}", file=sys.stderr)
+            return 1
     return 0
 
 
