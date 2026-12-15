@@ -26,7 +26,7 @@ After a run, an optional feedback link opens the project's GitHub form. Nothing 
 
 ## Launch the local interface as a desktop app
 
-A cross-platform desktop launcher is being prepared. Once its builds are verified, it will be published for macOS, Windows and Linux on [GitHub Releases](https://github.com/iraajgangavaram/hgt-site/releases). For now, use the `hgt-site gui` command above.
+A desktop launcher for macOS and Linux is being prepared. Once its builds are verified, they will be published on [GitHub Releases](https://github.com/iraajgangavaram/hgt-site/releases). HGT-Site's `pysam` dependency does not currently support Windows. For now, use the `hgt-site gui` command above on supported systems.
 
 ## Performance at a glance
 

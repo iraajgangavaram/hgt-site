@@ -27,8 +27,6 @@ jobs:
             platform: linux
           - runner: macos-latest
             platform: macos
-          - runner: windows-latest
-            platform: windows
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v7
@@ -48,13 +46,15 @@ jobs:
       - name: Package Linux app
         if: runner.os == 'Linux'
         run: tar -czf hgt-site-desktop-linux.tar.gz -C dist hgt-site-desktop hgt-site
-      - name: Package Windows app
-        if: runner.os == 'Windows'
-        run: Compress-Archive -Path dist/hgt-site-desktop.exe,dist/hgt-site.exe -DestinationPath hgt-site-desktop-windows.zip
+      - name: Smoke-test bundled analysis worker
+        if: runner.os != 'Windows'
+        run: |
+          dist/hgt-site --version
+          dist/hgt-site selftest
       - uses: actions/upload-artifact@v4
         with:
           name: hgt-site-desktop-${{ matrix.platform }}
-          path: hgt-site-desktop-*.zip
+          path: hgt-site-desktop-${{ matrix.platform }}.*
           if-no-files-found: error
 
   attach-to-release:
