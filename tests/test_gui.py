@@ -15,7 +15,7 @@ import pytest
 
 from hgt_site.cli import main
 from hgt_site import __version__
-from hgt_site.gui import _GUIState, _JobCancelled, _build_command, _handler, _run_logged, _safe_output_name
+from hgt_site.gui import _GUIState, _JobCancelled, _build_command, _cli_command, _handler, _run_logged, _safe_output_name, launch
 from hgt_site.simulate import SimConfig, simulate
 
 
@@ -244,3 +244,39 @@ def test_cancel_endpoint_stops_running_worker(local_server):
 def test_gui_rejects_invalid_port(capsys):
     assert main(["gui", "--port", "-1", "--no-browser"]) == 1
     assert "Port must be between" in capsys.readouterr().err
+
+
+def test_bundled_gui_uses_adjacent_analysis_worker(tmp_path, monkeypatch):
+    import hgt_site.gui as gui
+
+    executable = tmp_path / "hgt-site-desktop"
+    worker_name = "hgt-site.exe" if os.name == "nt" else "hgt-site"
+    worker = tmp_path / worker_name
+    worker.touch()
+    monkeypatch.setattr(gui.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(gui.sys, "executable", str(executable))
+    assert _cli_command() == [str(worker)]
+
+
+def test_gui_server_stops_when_desktop_controller_closes():
+    ready = threading.Event()
+    stop = threading.Event()
+    urls = []
+
+    def on_ready(url):
+        urls.append(url)
+        ready.set()
+
+    thread = threading.Thread(
+        target=launch,
+        kwargs={"no_browser": True, "on_ready": on_ready, "stop_event": stop},
+        daemon=True,
+    )
+    thread.start()
+    try:
+        assert ready.wait(timeout=5)
+        assert urls[0].startswith("http://127.0.0.1:")
+    finally:
+        stop.set()
+        thread.join(timeout=5)
+    assert not thread.is_alive()

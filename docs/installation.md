@@ -24,6 +24,10 @@ The interface listens on `127.0.0.1` only. Selected files are streamed to a temp
 
 After a run, an optional feedback link opens the project's GitHub form. Nothing is sent automatically; the interface can copy the HGT-Site version, Python version and operating system for you to paste if you choose.
 
+## Launch the local interface as a desktop app
+
+A cross-platform desktop launcher is being prepared. Once its builds are verified, it will be published for macOS, Windows and Linux on [GitHub Releases](https://github.com/iraajgangavaram/hgt-site/releases). For now, use the `hgt-site gui` command above.
+
 ## Performance at a glance
 
 In the published benchmark, the site-calling step took a median of 2.7 seconds on a 2.1-million-read sample after host alignment; running Kraken2 on the unmapped reads brought the measured post-alignment total to 15 seconds. These timings came from five runs on one 2-core machine, so your results will vary with the input and hardware. The [benchmark page](benchmarks.md#speed) includes the scaling measurements and full setup.

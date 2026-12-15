@@ -305,6 +305,16 @@ def _safe_output_name(value: str) -> str:
     return value
 
 
+def _cli_command() -> list[str]:
+    """Return the command prefix for the installed or bundled HGT-Site CLI."""
+    if getattr(sys, "frozen", False):
+        name = "hgt-site.exe" if os.name == "nt" else "hgt-site"
+        bundled_cli = Path(sys.executable).with_name(name)
+        if bundled_cli.is_file():
+            return [str(bundled_cli)]
+    return [sys.executable, "-m", "hgt_site"]
+
+
 def _add_optional_file(args: list[str], uploads: dict[str, list[dict]], slot: str) -> None:
     files = uploads.get(slot, [])
     if files:
@@ -331,7 +341,7 @@ def _build_command(job: dict, options: dict) -> tuple[list[str], str]:
     results = job["directory"] / "results"
     results.mkdir(exist_ok=True)
     table = results / f"{prefix}.tsv"
-    args = [sys.executable, "-m", "hgt_site", mode, "--bam", str(bam[0]["path"]),
+    args = [*_cli_command(), mode, "--bam", str(bam[0]["path"]),
             "--host-taxid", str(host_taxid), "--threads", str(threads), "--sample-name", prefix,
             "--output", str(table)]
 
@@ -428,8 +438,12 @@ def _run_logged(state: _GUIState, job: dict, command: list[str], log, environmen
             raise RuntimeError("The local interface is stopping.")
         if stage:
             job["stage"] = stage
-    process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=environment,
-                               start_new_session=(os.name == "posix"))
+    process = subprocess.Popen(
+        command, stdout=log, stderr=subprocess.STDOUT, env=environment,
+        start_new_session=(os.name == "posix"),
+        creationflags=(getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                       if os.name == "nt" and getattr(sys, "frozen", False) else 0),
+    )
     with state.lock:
         job["process"] = process
         stopping = state.closing or job.get("cancel_requested", False)
@@ -485,7 +499,7 @@ def _finish_job(state: _GUIState, job: dict, prefix: str, log, environment: dict
     results = job["directory"] / "results"
     table = results / f"{prefix}.tsv"
     report = results / f"{prefix}.html"
-    report_command = [sys.executable, "-m", "hgt_site", "report", str(table), "--output", str(report)]
+    report_command = [*_cli_command(), "report", str(table), "--output", str(report)]
     return_code = _run_logged(state, job, report_command, log, environment, "Building searchable report")
     if return_code:
         raise RuntimeError(f"HGT-Site report generation exited with code {return_code}.")
@@ -837,7 +851,7 @@ def _handler(state: _GUIState):
     return Handler
 
 
-def launch(port: int = 0, no_browser: bool = False) -> None:
+def launch(port: int = 0, no_browser: bool = False, on_ready=None, stop_event=None) -> None:
     """Start the local browser interface; temporary inputs are removed on exit."""
     if not 0 <= port <= 65535:
         raise ValueError("Port must be between 0 and 65535.")
@@ -849,7 +863,12 @@ def launch(port: int = 0, no_browser: bool = False) -> None:
         state.port = server.server_address[1]
         url = f"http://127.0.0.1:{state.port}/{token}/"
         print(f"HGT-Site local interface: {url}", file=sys.stderr, flush=True)
-        print("Press Ctrl+C in this terminal to stop it and remove temporary input files.", file=sys.stderr, flush=True)
+        stop_message = ("Close the desktop window to stop it and remove temporary input files."
+                        if stop_event is not None else
+                        "Press Ctrl+C in this terminal to stop it and remove temporary input files.")
+        print(stop_message, file=sys.stderr, flush=True)
+        if on_ready is not None:
+            on_ready(url)
         serving = threading.Thread(target=server.serve_forever, daemon=True)
         serving.start()
         try:
@@ -858,7 +877,12 @@ def launch(port: int = 0, no_browser: bool = False) -> None:
                     webbrowser.open(url)
                 except webbrowser.Error:
                     pass
-            serving.join()
+            if stop_event is None:
+                serving.join()
+            else:
+                while not stop_event.wait(0.25):
+                    if not serving.is_alive():
+                        break
         except KeyboardInterrupt:
             pass
         finally:
