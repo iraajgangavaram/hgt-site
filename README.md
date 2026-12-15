@@ -58,7 +58,7 @@ HGT-Site tests candidate insertion sites against the expected background and hig
   ```bash
   hgt-site gui
   ```
-  Try the built-in synthetic demo first, or choose your own files. The interface checks inputs before analysis, shows progress and logs, and lets you cancel a run. Files stay on your computer; see the [local browser interface guide](docs/installation.md#run-in-a-browser-on-your-computer).
+  Try the built-in synthetic demo first, or choose your own files. Select **Bacterial recipient** for HGT into a bacterial genome; enter the recipient taxid and use `top_taxid` in results to inspect the main classified foreign taxon at each site. The interface checks inputs before analysis, shows progress and logs, and lets you cancel a run. Afterward, an optional feedback form can include the software/Python version and OS; nothing is sent automatically. Files stay on this computer; see the [local browser interface guide](docs/installation.md#run-in-a-browser-on-your-computer).
 - **Use it from a terminal or pipeline:** Install with [Bioconda](https://bioconda.github.io/recipes/hgt-site/README.html) or run `pip install hgt-site` from PyPI.
 
 <p align="center">
