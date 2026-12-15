@@ -32,9 +32,11 @@ DOI = "https://doi.org/10.5281/zenodo.23842712"
 [project.optional-dependencies]
 test = ["pytest"]
 dev = ["pytest", "ruff"]
+desktop = ["pyinstaller>=6.11"]
 
 [project.scripts]
 hgt-site = "hgt_site.cli:main"
+hgt-site-desktop = "hgt_site.desktop:main"
 
 [tool.setuptools.dynamic]
 version = {attr = "hgt_site.__version__"}

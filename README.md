@@ -54,11 +54,7 @@ HGT-Site tests candidate insertion sites against the expected background and hig
   hgt-site call --bam sample.bam --donor goi.fa --host-taxid 9606 -o goi-sites.tsv
   ```
 - **Guided notebook:** [Open the quickstart in Google Colab](https://colab.research.google.com/github/iraajgangavaram/hgt-site/blob/main/examples/quickstart.ipynb).
-- **Use your own data without a command line:** Install hgt-site, then run the local browser interface on your computer, including macOS:
-  ```bash
-  hgt-site gui
-  ```
-  Try the built-in synthetic demo first, or choose your own files. The interface checks inputs before analysis, shows progress and logs, and lets you cancel a run. Files stay on your computer; see the [local browser interface guide](docs/installation.md#run-in-a-browser-on-your-computer).
+- **Desktop launcher (in preparation):** Downloadable macOS and Linux apps are being prepared for a future release. Until then, start the local browser interface from an installation with `hgt-site gui`; files stay on your computer. See the [local browser interface guide](docs/installation.md#run-in-a-browser-on-your-computer).
 - **Use it from a terminal or pipeline:** Install with [Bioconda](https://bioconda.github.io/recipes/hgt-site/README.html) or run `pip install hgt-site` from PyPI.
 
 <p align="center">

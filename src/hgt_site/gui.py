@@ -6,6 +6,7 @@ import http.server
 import io
 import json
 import os
+import platform
 import re
 import secrets
 import signal
@@ -22,6 +23,7 @@ from pathlib import Path
 
 import pysam
 
+from . import __version__
 from .classifiers import detect_format
 from .cli import _validate_options, _validate_paths, build_parser
 
@@ -52,8 +54,9 @@ body{margin:0}main{max-width:880px;margin:0 auto;padding:2rem 1rem 4rem}header{m
 h1{font-size:2rem;margin:0 0 .35rem}p{line-height:1.5}.muted{color:#536170}
 section{background:white;border:1px solid #dce3e8;border-radius:.7rem;padding:1.2rem;margin:1rem 0}
 h2{font-size:1.2rem;margin:0 0 .9rem}label{font-weight:600;display:block;margin:.8rem 0 .3rem}
-input,select,button{font:inherit;border:1px solid #aab7c2;border-radius:.4rem;padding:.55rem .65rem;background:white;max-width:100%;box-sizing:border-box}
+input,select,button,textarea{font:inherit;border:1px solid #aab7c2;border-radius:.4rem;padding:.55rem .65rem;background:white;max-width:100%;box-sizing:border-box}
 input[type=file]{width:100%}input[type=text],input[type=number],select{width:min(100%,34rem)}
+textarea{width:min(100%,34rem);display:block}
 .hint{font-size:.9rem;color:#596773;margin:.25rem 0 .6rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 1rem}
 .check{display:flex;align-items:center;gap:.5rem;font-weight:400;margin:.5rem 0}.check input{width:auto}
 .notice{border-left:4px solid #197b63;background:#eaf6f1;padding:.7rem .9rem;border-radius:.2rem}
@@ -69,13 +72,20 @@ button:disabled{opacity:.55;cursor:wait}pre{white-space:pre-wrap;overflow-wrap:a
 <p class="hint">Generate a small, labelled synthetic sample with known insertion sites. No input files or Kraken2 database needed.</p>
 <button id="demo-button" type="button">Try synthetic demo</button>
 <p id="progress" class="muted" aria-live="polite"></p><button id="cancel-button" class="hidden" type="button">Cancel analysis</button><p id="error" class="error" role="alert"></p>
-<div id="results" class="hidden"><h2>Analysis log</h2><pre id="log"></pre><div class="links" id="downloads"></div></div>
+<div id="results" class="hidden"><h2>Analysis log</h2><pre id="log"></pre><div class="links" id="downloads"></div>
+<section id="feedback-panel" class="hidden" aria-labelledby="feedback-title"><h3 id="feedback-title">Optional: tell us how it went</h3>
+<p class="hint">This opens GitHub's feedback form. Nothing is sent automatically, and no input files or logs are attached.</p>
+<label for="feedback-details">Version and environment to include if useful</label><textarea id="feedback-details" rows="3" readonly></textarea>
+<button id="copy-feedback-details" type="button">Copy details</button> <a href="https://github.com/iraajgangavaram/hgt-site/issues/new?template=first_run_feedback.yml" target="_blank" rel="noopener noreferrer">Open optional feedback form</a>
+<p id="feedback-copy-status" class="hint" aria-live="polite"></p></section></div>
 </section>
 <form id="analysis-form">
 <section><h2>1. Inputs</h2>
 <label for="mode">How will you provide foreign-read information?</label>
 <select id="mode"><option value="call">I have per-read classifications or a donor FASTA</option><option value="run">Classify unmapped reads with a local Kraken2 database</option></select>
-<label for="bam">Host alignment (BAM, CRAM or SAM) *</label><input id="bam" type="file" required accept=".bam,.cram,.sam">
+<label for="recipient-type">Recipient genome</label><select id="recipient-type"><option value="human" selected>Human recipient (taxid 9606)</option><option value="bacterial">Bacterial recipient</option><option value="other">Other recipient</option></select>
+<p id="recipient-help" class="hint">Use the NCBI taxid of the organism whose genome is aligned. Foreign-read classifications help show which taxon supports each candidate site.</p>
+<label id="bam-label" for="bam">Host alignment (BAM, CRAM or SAM) *</label><input id="bam" type="file" required accept=".bam,.cram,.sam">
 <div id="call-inputs">
 <label for="classifications">Per-read classifications</label><input id="classifications" type="file" multiple accept=".txt,.tsv,.out,.gz">
 <p class="hint">Choose one or more Kraken2, KrakenUniq, Kaiju, Centrifuge, DIAMOND, BLAST or read-name/taxid files. Use these or a donor FASTA.</p>
@@ -84,10 +94,10 @@ button:disabled{opacity:.55;cursor:wait}pre{white-space:pre-wrap;overflow-wrap:a
 <div id="run-inputs" class="hidden"><label for="kraken-db">Local Kraken2 database folder *</label>
 <input id="kraken-db" type="text" placeholder="/path/to/kraken2-db"><p class="hint">Kraken2 must be installed and available on PATH.</p></div>
 <div class="grid">
-<div><label for="host-taxid">Host NCBI taxid *</label><input id="host-taxid" type="number" min="1" value="9606" required></div>
+<div><label id="host-taxid-label" for="host-taxid">Host/recipient NCBI taxid *</label><input id="host-taxid" type="number" min="1" value="9606" required></div>
 <div><label for="threads">Threads</label><input id="threads" type="number" min="1" value="1" required></div>
 </div></section>
-<details><summary>Optional inputs and analysis settings</summary><section>
+<details id="analysis-settings"><summary>Optional inputs and analysis settings</summary><section>
 <div class="grid">
 <div><label for="reference">Reference FASTA (needed for CRAM)</label><input id="reference" type="file" accept=".fa,.fasta,.fna,.gz"></div>
 <div><label for="annotation">Gene annotation (GTF/GFF3)</label><input id="annotation" type="file" accept=".gtf,.gff,.gff3,.gz"></div>
@@ -100,7 +110,7 @@ button:disabled{opacity:.55;cursor:wait}pre{white-space:pre-wrap;overflow-wrap:a
 <div class="grid">
 <div><label for="exclude-taxid">Taxids to exclude</label><input id="exclude-taxid" type="text" placeholder="e.g. 9606, 10090"><p class="hint">Comma-separated; with nodes.dmp, excludes each taxon's clade.</p></div>
 <div><label for="donor-taxid">Taxid for donor reads</label><input id="donor-taxid" type="number" min="1" placeholder="Default: 32630"></div>
-<div><label for="max-anchor-divergence">Maximum anchor divergence</label><input id="max-anchor-divergence" type="number" min="0" max="1" step="any" placeholder="Off by default"><p class="hint">Useful for bacterial hosts with related species in the sample.</p></div>
+<div><label for="max-anchor-divergence">Maximum anchor divergence</label><input id="max-anchor-divergence" type="number" min="0" max="1" step="any" placeholder="Off by default"><p class="hint">For bacterial recipients with related species in the sample. Leave off unless the recipient reference is close to the actual host strain; <a id="bacterial-divergence-link" href="#max-anchor-divergence">read the guidance</a>.</p></div>
 <div><label for="min-support">Minimum supporting pairs</label><input id="min-support" type="number" min="1" placeholder="Default: 3"></div>
 <div><label for="max-qvalue">Maximum q-value</label><input id="max-qvalue" type="number" min="0" max="1" step="any" placeholder="Default: 0.05"></div>
 <div><label for="window">Enrichment window (bp)</label><input id="window" type="number" min="1" placeholder="Default: 600"></div>
@@ -127,6 +137,20 @@ button:disabled{opacity:.55;cursor:wait}pre{white-space:pre-wrap;overflow-wrap:a
 const TOKEN="__TOKEN__", API=`/${TOKEN}/api`;
 const form=document.getElementById("analysis-form"), mode=document.getElementById("mode");
 let activeJobId=null;
+const recipientType=document.getElementById("recipient-type"), hostTaxidInput=document.getElementById("host-taxid");
+let previousRecipientType=recipientType.value;
+recipientType.addEventListener("change",()=>{
+  const bacterial=recipientType.value==="bacterial";
+  if(recipientType.value==="human"&&previousRecipientType!=="human")hostTaxidInput.value="9606";
+  else if(recipientType.value!=="human"&&previousRecipientType==="human"&&hostTaxidInput.value==="9606")hostTaxidInput.value="";
+  document.getElementById("host-taxid-label").textContent=bacterial?"Recipient bacterial NCBI taxid *":(recipientType.value==="human"?"Host/recipient NCBI taxid *":"Recipient NCBI taxid *");
+  document.getElementById("bam-label").textContent=bacterial?"Recipient genome alignment (BAM, CRAM or SAM) *":"Host alignment (BAM, CRAM or SAM) *";
+  document.getElementById("recipient-help").textContent=bacterial
+    ?"Enter the recipient species' NCBI taxid (for example, 562 for E. coli), not the donor taxid. With per-read classifications, top_taxid in the results identifies the main foreign taxon supporting a site. If related bacteria also map to the recipient reference, consider --max-anchor-divergence; it remains off unless you set it."
+    :"Use the NCBI taxid of the organism whose genome is aligned. Foreign-read classifications help show which taxon supports each candidate site.";
+  previousRecipientType=recipientType.value;
+});
+document.getElementById("bacterial-divergence-link").addEventListener("click",()=>{document.getElementById("analysis-settings").open=true;});
 mode.addEventListener("change",()=>{
   document.getElementById("call-inputs").classList.toggle("hidden",mode.value!=="call");
   document.getElementById("run-inputs").classList.toggle("hidden",mode.value!=="run");
@@ -164,6 +188,8 @@ async function poll(job){
  document.getElementById("results").classList.remove("hidden");document.getElementById("log").textContent=state.log||"";
  if(["running","queued","cancelling"].includes(state.status)){document.getElementById("progress").textContent=state.status==="cancelling"?"Stopping the analysis…":(state.stage||"Starting the analysis…");const cancel=document.getElementById("cancel-button");cancel.classList.remove("hidden");cancel.disabled=state.status==="cancelling";cancel.textContent=state.status==="cancelling"?"Stopping…":"Cancel analysis";setTimeout(()=>poll(job).catch(showError),1000);return;}
  activeJobId=null;document.getElementById("cancel-button").classList.add("hidden");document.getElementById("cancel-button").disabled=false;
+ document.getElementById("feedback-panel").classList.remove("hidden");
+ document.getElementById("feedback-details").value=`HGT-Site ${state.version}\nPython ${state.python}\nOS ${state.os}`;
  document.getElementById("run-button").disabled=false;document.getElementById("demo-button").disabled=false;
  if(state.status==="complete"){
   document.getElementById("progress").textContent=state.demo?"Synthetic demo complete. These results come from generated example data.":"Analysis complete.";
@@ -175,10 +201,11 @@ async function poll(job){
  else{document.getElementById("progress").textContent="Analysis failed. See the log below.";document.getElementById("error").textContent=state.error||"HGT-Site returned an error.";}
 }
 function showError(error){document.getElementById("error").textContent=error.message||String(error);document.getElementById("run-button").disabled=false;document.getElementById("demo-button").disabled=false;document.getElementById("cancel-button").classList.add("hidden");activeJobId=null;}
+document.getElementById("copy-feedback-details").addEventListener("click",async()=>{const details=document.getElementById("feedback-details"),status=document.getElementById("feedback-copy-status");try{await navigator.clipboard.writeText(details.value);status.textContent="Copied. Paste it into the form only if you want to share it.";}catch(_error){details.focus();details.select();status.textContent="Select and copy these details if you want to include them.";}});
 document.getElementById("cancel-button").addEventListener("click",async()=>{if(!activeJobId)return;const button=document.getElementById("cancel-button");button.disabled=true;button.textContent="Stopping…";document.getElementById("progress").textContent="Requesting cancellation…";try{const response=await fetch(`${API}/jobs/${activeJobId}/cancel`,{method:"POST",headers:{"X-HGT-Token":TOKEN}});if(!response.ok)throw new Error(await response.text());}catch(error){showError(error);}});
 document.getElementById("demo-button").addEventListener("click",async()=>{
  document.getElementById("demo-button").disabled=true;document.getElementById("run-button").disabled=true;
- document.getElementById("error").textContent="";document.getElementById("results").classList.add("hidden");
+ document.getElementById("error").textContent="";document.getElementById("results").classList.add("hidden");document.getElementById("feedback-panel").classList.add("hidden");
  document.getElementById("progress").textContent="Generating the synthetic example…";
  try{
   const response=await fetch(`${API}/demo`,{method:"POST",headers:{"X-HGT-Token":TOKEN}});
@@ -187,7 +214,7 @@ document.getElementById("demo-button").addEventListener("click",async()=>{
 });
 form.addEventListener("submit",async event=>{
  event.preventDefault();const button=document.getElementById("run-button");button.disabled=true;document.getElementById("error").textContent="";
- document.getElementById("results").classList.add("hidden");
+ document.getElementById("results").classList.add("hidden");document.getElementById("feedback-panel").classList.add("hidden");
  document.getElementById("progress").scrollIntoView({behavior:"smooth",block:"center"});
  try{
   const job=await createJob(), files=[];
@@ -278,6 +305,16 @@ def _safe_output_name(value: str) -> str:
     return value
 
 
+def _cli_command() -> list[str]:
+    """Return the command prefix for the installed or bundled HGT-Site CLI."""
+    if getattr(sys, "frozen", False):
+        name = "hgt-site.exe" if os.name == "nt" else "hgt-site"
+        bundled_cli = Path(sys.executable).with_name(name)
+        if bundled_cli.is_file():
+            return [str(bundled_cli)]
+    return [sys.executable, "-m", "hgt_site"]
+
+
 def _add_optional_file(args: list[str], uploads: dict[str, list[dict]], slot: str) -> None:
     files = uploads.get(slot, [])
     if files:
@@ -304,7 +341,7 @@ def _build_command(job: dict, options: dict) -> tuple[list[str], str]:
     results = job["directory"] / "results"
     results.mkdir(exist_ok=True)
     table = results / f"{prefix}.tsv"
-    args = [sys.executable, "-m", "hgt_site", mode, "--bam", str(bam[0]["path"]),
+    args = [*_cli_command(), mode, "--bam", str(bam[0]["path"]),
             "--host-taxid", str(host_taxid), "--threads", str(threads), "--sample-name", prefix,
             "--output", str(table)]
 
@@ -401,8 +438,12 @@ def _run_logged(state: _GUIState, job: dict, command: list[str], log, environmen
             raise RuntimeError("The local interface is stopping.")
         if stage:
             job["stage"] = stage
-    process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=environment,
-                               start_new_session=(os.name == "posix"))
+    process = subprocess.Popen(
+        command, stdout=log, stderr=subprocess.STDOUT, env=environment,
+        start_new_session=(os.name == "posix"),
+        creationflags=(getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                       if os.name == "nt" and getattr(sys, "frozen", False) else 0),
+    )
     with state.lock:
         job["process"] = process
         stopping = state.closing or job.get("cancel_requested", False)
@@ -458,7 +499,7 @@ def _finish_job(state: _GUIState, job: dict, prefix: str, log, environment: dict
     results = job["directory"] / "results"
     table = results / f"{prefix}.tsv"
     report = results / f"{prefix}.html"
-    report_command = [sys.executable, "-m", "hgt_site", "report", str(table), "--output", str(report)]
+    report_command = [*_cli_command(), "report", str(table), "--output", str(report)]
     return_code = _run_logged(state, job, report_command, log, environment, "Building searchable report")
     if return_code:
         raise RuntimeError(f"HGT-Site report generation exited with code {return_code}.")
@@ -605,6 +646,8 @@ def _handler(state: _GUIState):
                     return
                 self._json(200, {"status": job["status"], "demo": job.get("demo", False),
                                  "stage": job.get("stage", ""),
+                                 "version": __version__, "python": platform.python_version(),
+                                 "os": platform.platform(terse=True),
                                  "log": _tail(job["directory"] / "run.log"), "table": job.get("table"),
                                  "report": job.get("report"), "archive": job.get("archive"),
                                  "truth": job.get("truth"), "error": job.get("error", "")})
@@ -808,7 +851,7 @@ def _handler(state: _GUIState):
     return Handler
 
 
-def launch(port: int = 0, no_browser: bool = False) -> None:
+def launch(port: int = 0, no_browser: bool = False, on_ready=None, stop_event=None) -> None:
     """Start the local browser interface; temporary inputs are removed on exit."""
     if not 0 <= port <= 65535:
         raise ValueError("Port must be between 0 and 65535.")
@@ -820,7 +863,12 @@ def launch(port: int = 0, no_browser: bool = False) -> None:
         state.port = server.server_address[1]
         url = f"http://127.0.0.1:{state.port}/{token}/"
         print(f"HGT-Site local interface: {url}", file=sys.stderr, flush=True)
-        print("Press Ctrl+C in this terminal to stop it and remove temporary input files.", file=sys.stderr, flush=True)
+        stop_message = ("Close the desktop window to stop it and remove temporary input files."
+                        if stop_event is not None else
+                        "Press Ctrl+C in this terminal to stop it and remove temporary input files.")
+        print(stop_message, file=sys.stderr, flush=True)
+        if on_ready is not None:
+            on_ready(url)
         serving = threading.Thread(target=server.serve_forever, daemon=True)
         serving.start()
         try:
@@ -829,7 +877,12 @@ def launch(port: int = 0, no_browser: bool = False) -> None:
                     webbrowser.open(url)
                 except webbrowser.Error:
                     pass
-            serving.join()
+            if stop_event is None:
+                serving.join()
+            else:
+                while not stop_event.wait(0.25):
+                    if not serving.is_alive():
+                        break
         except KeyboardInterrupt:
             pass
         finally:

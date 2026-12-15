@@ -1,0 +1,74 @@
+name: desktop app
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/desktop-app.yml"
+      - "pyproject.toml"
+      - "scripts/cli_entry.py"
+      - "scripts/desktop_entry.py"
+      - "src/hgt_site/desktop.py"
+      - "src/hgt_site/gui.py"
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            platform: linux
+          - runner: macos-latest
+            platform: macos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install HGT-Site and PyInstaller
+        run: python -m pip install ".[desktop]"
+      - name: Build the desktop app and analysis worker
+        run: |
+          python -m PyInstaller --noconfirm --onefile --name hgt-site scripts/cli_entry.py
+          python -m PyInstaller --noconfirm --windowed --onefile --name hgt-site-desktop scripts/desktop_entry.py
+      - name: Package macOS app
+        if: runner.os == 'macOS'
+        run: |
+          cp dist/hgt-site dist/hgt-site-desktop.app/Contents/MacOS/hgt-site
+          ditto -c -k --sequesterRsrc --keepParent dist/hgt-site-desktop.app hgt-site-desktop-macos.zip
+      - name: Package Linux app
+        if: runner.os == 'Linux'
+        run: tar -czf hgt-site-desktop-linux.tar.gz -C dist hgt-site-desktop hgt-site
+      - name: Smoke-test bundled analysis worker
+        if: runner.os != 'Windows'
+        run: |
+          dist/hgt-site --version
+          dist/hgt-site selftest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hgt-site-desktop-${{ matrix.platform }}
+          path: hgt-site-desktop-${{ matrix.platform }}.*
+          if-no-files-found: error
+
+  attach-to-release:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          pattern: hgt-site-desktop-*
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*

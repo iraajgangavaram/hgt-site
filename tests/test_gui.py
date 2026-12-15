@@ -14,7 +14,8 @@ from io import BytesIO
 import pytest
 
 from hgt_site.cli import main
-from hgt_site.gui import _GUIState, _JobCancelled, _build_command, _handler, _run_logged, _safe_output_name
+from hgt_site import __version__
+from hgt_site.gui import _GUIState, _JobCancelled, _build_command, _cli_command, _handler, _run_logged, _safe_output_name, launch
 from hgt_site.simulate import SimConfig, simulate
 
 
@@ -69,11 +70,17 @@ def test_interface_is_local_and_uses_no_external_assets(local_server):
     assert response.status == 200
     assert "Local processing" in page
     assert "__TOKEN__" not in page
-    assert "https://" not in page
+    assert 'src="https://' not in page
     assert "Try synthetic demo" in page
     assert "No input files or Kraken2 database needed" in page
     assert "Cancel analysis" in page
     assert "preflight" in page
+    assert "Bacterial recipient" in page
+    assert "Recipient bacterial NCBI taxid" in page
+    assert "top_taxid" in page
+    assert "max-anchor-divergence" in page
+    assert "Open optional feedback form" in page
+    assert "Nothing is sent automatically" in page
     connection.close()
 
 
@@ -139,6 +146,9 @@ def test_local_gui_runs_synthetic_analysis_and_serves_results(tmp_path, local_se
         time.sleep(0.1)
     assert state["status"] == "complete", state
     assert state["stage"] == "Building searchable report"
+    assert state["version"] == __version__
+    assert state["python"]
+    assert state["os"]
     assert "candidate sites" in state["log"]
 
     status, report, content_type = _request(local_server, "GET", f"jobs/{job_id}/file/ui-test.html")
@@ -234,3 +244,39 @@ def test_cancel_endpoint_stops_running_worker(local_server):
 def test_gui_rejects_invalid_port(capsys):
     assert main(["gui", "--port", "-1", "--no-browser"]) == 1
     assert "Port must be between" in capsys.readouterr().err
+
+
+def test_bundled_gui_uses_adjacent_analysis_worker(tmp_path, monkeypatch):
+    import hgt_site.gui as gui
+
+    executable = tmp_path / "hgt-site-desktop"
+    worker_name = "hgt-site.exe" if os.name == "nt" else "hgt-site"
+    worker = tmp_path / worker_name
+    worker.touch()
+    monkeypatch.setattr(gui.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(gui.sys, "executable", str(executable))
+    assert _cli_command() == [str(worker)]
+
+
+def test_gui_server_stops_when_desktop_controller_closes():
+    ready = threading.Event()
+    stop = threading.Event()
+    urls = []
+
+    def on_ready(url):
+        urls.append(url)
+        ready.set()
+
+    thread = threading.Thread(
+        target=launch,
+        kwargs={"no_browser": True, "on_ready": on_ready, "stop_event": stop},
+        daemon=True,
+    )
+    thread.start()
+    try:
+        assert ready.wait(timeout=5)
+        assert urls[0].startswith("http://127.0.0.1:")
+    finally:
+        stop.set()
+        thread.join(timeout=5)
+    assert not thread.is_alive()
