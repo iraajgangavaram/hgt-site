@@ -71,9 +71,12 @@ HGT-Site tests candidate insertion sites against the expected background and hig
 ```bash
 conda install -c conda-forge -c bioconda hgt-site
 
-hgt-site run --bam sample.bam --kraken-db /path/to/kraken2-db \
+hgt-site raw-run --reads1 sample_R1.fastq.gz --reads2 sample_R2.fastq.gz \
+    --reference host.fa --kraken-db /path/to/kraken2-db \
     --host-taxid 9606 --threads 8 -o sites.tsv
 ```
+
+`raw-run` starts from paired short-read FASTQ files: it aligns them with minimap2, sorts and indexes the host alignment, classifies unmapped reads with Kraken2, then calls sites with the existing HGT-Site method. Install `minimap2` and `kraken2` separately and provide a Kraken2 database. Intermediates are temporary unless you pass `--workdir`. If you already have the host alignment, use [`hgt-site run`](docs/usage.md#one-command-from-an-alignment) instead.
 
 ```
 chrom      start    end      left_breakpoint  split_reads  n_pairs  top_taxid  qvalue
