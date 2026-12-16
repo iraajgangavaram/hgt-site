@@ -2,6 +2,8 @@ import argparse
 import logging
 import math
 import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -27,8 +29,12 @@ THRESHOLD_HELP = {
 }
 
 
-def _add_common(parser, kraken_required):
-    parser.add_argument("--bam", required=True, help="Paired-end reads aligned to the host (BAM, CRAM or SAM)")
+def _add_common(
+    parser, kraken_required, *, include_bam=True, reference_required=False,
+    include_long_reads=True, include_classifier=True, include_index=True,
+):
+    if include_bam:
+        parser.add_argument("--bam", required=True, help="Paired-end reads aligned to the host (BAM, CRAM or SAM)")
     if kraken_required:
         # Not required by argparse, because --donor is the other way to supply
         # the same information. _call checks that exactly one was given.
@@ -57,10 +63,11 @@ def _add_common(parser, kraken_required):
              "relatives in the sample, whose reads map to conserved host genes and look like "
              "junctions"
     )
-    parser.add_argument(
-        "--classifier", default="auto", choices=FORMATS,
-        help="Which classifier wrote the per-read calls (default: work it out from the file)",
-    )
+    if include_classifier:
+        parser.add_argument(
+            "--classifier", default="auto", choices=FORMATS,
+            help="Which classifier wrote the per-read calls (default: work it out from the file)",
+        )
     parser.add_argument(
         "--exclude-regions",
         help="BED file of positions to leave out, gzipped or not. A candidate overlapping one is "
@@ -73,7 +80,8 @@ def _add_common(parser, kraken_required):
              "that site rather than from one genome-wide rate. Worth using where coverage is "
              "uneven, as in a tumour with copy-number changes, an amplified library or RNA-seq",
     )
-    parser.add_argument("--reference", help="Reference FASTA, needed for CRAM input")
+    parser.add_argument("--reference", required=reference_required,
+                        help="Reference FASTA, needed for CRAM input")
     parser.add_argument(
         "--control",
         help="An hgt-site table from a matched control, such as the normal tissue beside a "
@@ -100,19 +108,21 @@ def _add_common(parser, kraken_required):
              "organisms, where a read genuinely from the host carries almost none. Needs the "
              "aligner's NM tag. Off by default",
     )
-    parser.add_argument(
-        "--long-reads",
-        action="store_true",
-        help="The alignment is long reads (Nanopore or PacBio). The junction is read off the "
-             "clipped tail of a single read instead of from a pair, so this needs --donor "
-             "rather than a classifier",
-    )
-    parser.add_argument(
-        "--index",
-        help="Index of the alignment, if it is not in the usual place beside it. "
-             "Without an index the junctions are estimated from read pairs instead of "
-             "being read off split reads",
-    )
+    if include_long_reads:
+        parser.add_argument(
+            "--long-reads",
+            action="store_true",
+            help="The alignment is long reads (Nanopore or PacBio). The junction is read off the "
+                 "clipped tail of a single read instead of from a pair, so this needs --donor "
+                 "rather than a classifier",
+        )
+    if include_index:
+        parser.add_argument(
+            "--index",
+            help="Index of the alignment, if it is not in the usual place beside it. "
+                 "Without an index the junctions are estimated from read pairs instead of "
+                 "being read off split reads",
+        )
     parser.add_argument(
         "--annotation",
         help="GTF or GFF3 file of gene annotations, gzipped or not. Each site is reported with the gene "
@@ -165,6 +175,28 @@ def build_parser():
         help="Where to keep the unmapped reads and the Kraken2 output (default: a temporary folder, deleted after)",
     )
     run.add_argument(
+        "--kraken-arg", action="append", default=[], metavar="ARG",
+        help="Extra argument passed on to Kraken2, such as --confidence=0.1 (repeatable)",
+    )
+
+    raw_run = sub.add_parser(
+        "raw-run",
+        help="Align paired FASTQ reads, classify unmapped reads, and call sites",
+        description="Align paired short reads to a host reference with minimap2, classify unmapped reads "
+                    "with Kraken2, and call candidate sites using the existing HGT-Site method.",
+    )
+    _add_common(
+        raw_run, kraken_required=False, include_bam=False, reference_required=True,
+        include_long_reads=False, include_classifier=False, include_index=False,
+    )
+    raw_run.add_argument("--reads1", required=True, help="Forward paired-end FASTQ (gzipped or plain)")
+    raw_run.add_argument("--reads2", required=True, help="Reverse paired-end FASTQ (gzipped or plain)")
+    raw_run.add_argument("--kraken-db", required=True, help="Kraken2 database directory")
+    raw_run.add_argument(
+        "--workdir",
+        help="Where to keep the host alignment and Kraken2 intermediates (default: temporary, deleted after)",
+    )
+    raw_run.add_argument(
         "--kraken-arg", action="append", default=[], metavar="ARG",
         help="Extra argument passed on to Kraken2, such as --confidence=0.1 (repeatable)",
     )
@@ -258,7 +290,7 @@ def _call(args, kraken):
     sites = call_sites(
         args.bam, kraken, args.host_taxid, args.nodes, args.exclude_taxid, args.reference,
         threads=args.threads, split_reads=not args.no_split_reads, annotation=args.annotation,
-        max_gene_distance=args.max_gene_distance, classifier=args.classifier,
+        max_gene_distance=args.max_gene_distance, classifier=getattr(args, "classifier", "kraken2"),
         exclude_regions=args.exclude_regions, donor=donor,
         donor_taxid=getattr(args, "donor_taxid", DONOR_TAXID),
         local_background=args.local_background, index=getattr(args, "index", None),
@@ -270,6 +302,83 @@ def _call(args, kraken):
         summary=summary, **opts
     )
     _write_outputs(args, sites, summary)
+
+
+def _run_raw_reads(args):
+    """Align paired short reads, then reuse the established Kraken2/caller path."""
+    import tempfile
+
+    from .prepare import ToolMissing, prepare
+
+    minimap2 = shutil.which("minimap2")
+    if minimap2 is None:
+        raise ToolMissing(
+            "minimap2 was not found on PATH. Install it with "
+            "'conda install -c conda-forge -c bioconda minimap2'."
+        )
+    if shutil.which("kraken2") is None:
+        raise ToolMissing(
+            "kraken2 was not found on PATH. Install it with "
+            "'conda install -c conda-forge -c bioconda kraken2'."
+        )
+    if not Path(args.kraken_db).is_dir():
+        raise ToolMissing(f"The Kraken2 database {args.kraken_db} is not a directory.")
+    for option in ("reference", "reads1", "reads2"):
+        path = Path(getattr(args, option))
+        if not path.is_file():
+            raise ValueError(f"--{option.replace('_', '-')} input file not found: {path}")
+
+    temporary = None
+    if args.workdir:
+        workdir = Path(args.workdir)
+        workdir.mkdir(parents=True, exist_ok=True)
+    else:
+        temporary = tempfile.TemporaryDirectory(prefix="hgt-site-raw-")
+        workdir = Path(temporary.name)
+
+    try:
+        partial_sam = workdir / "host.sam.partial"
+        partial_bam = workdir / "host.bam.partial"
+        bam = workdir / "host.bam"
+        command = [
+            minimap2, "-ax", "sr", "-t", str(args.threads), "-o", str(partial_sam),
+            str(args.reference), str(args.reads1), str(args.reads2),
+        ]
+        logging.getLogger(__name__).info("Aligning paired reads to the host reference with minimap2.")
+        result = subprocess.run(command, check=False)
+        if result.returncode:
+            raise ValueError(f"minimap2 exited with status {result.returncode}; see its error output above.")
+        if not partial_sam.is_file() or partial_sam.stat().st_size == 0:
+            raise ValueError("minimap2 completed without producing an alignment.")
+        import pysam
+
+        logging.getLogger(__name__).info("Sorting and indexing the host alignment for exact junction refinement.")
+        try:
+            pysam.sort("-@", str(args.threads), "-o", str(partial_bam), str(partial_sam))
+            pysam.index("-@", str(args.threads), str(partial_bam))
+        except pysam.utils.SamtoolsError as problem:
+            raise ValueError(f"Could not sort or index the host alignment: {problem}") from problem
+        index_partial = Path(f"{partial_bam}.bai")
+        if not partial_bam.is_file() or not index_partial.is_file():
+            raise ValueError("The sorted host alignment or its index was not created.")
+        partial_sam.unlink()
+        partial_bam.replace(bam)
+        index_partial.replace(Path(f"{bam}.bai"))
+
+        args.bam = str(bam)
+        args.classifier = "kraken2"
+        if not args.sample_name:
+            sample = Path(args.reads1).name
+            for suffix in (".fastq.gz", ".fq.gz", ".fastq", ".fq"):
+                if sample.lower().endswith(suffix):
+                    sample = sample[:-len(suffix)]
+                    break
+            args.sample_name = sample
+        kraken = prepare(args.bam, args.kraken_db, workdir, args.reference, args.threads, args.kraken_arg)
+        _call(args, [str(kraken)])
+    finally:
+        if temporary is not None:
+            temporary.cleanup()
 
 
 def _selftest():
@@ -334,7 +443,7 @@ def _validate_options(args):
         if not minimum <= value <= maximum:
             raise ValueError(f"{option} must be between {minimum} and {maximum} (got {value}).")
 
-    if args.command in ("call", "run"):
+    if args.command in ("call", "run", "raw-run"):
         at_least("--host-taxid", args.host_taxid, 1)
         for taxid in args.exclude_taxid:
             at_least("--exclude-taxid", taxid, 1)
@@ -378,26 +487,43 @@ def _validate_options(args):
 
 def _validate_paths(args):
     """Reject output paths that could overwrite another output or an input."""
-    if args.command in ("call", "run"):
+    if args.command in ("call", "run", "raw-run"):
         outputs = [("--output", args.output)]
         for option in ("bed", "vcf", "multiqc"):
             path = getattr(args, option, None)
             if path:
                 outputs.append((f"--{option}", path))
 
-        inputs = [("--bam", args.bam)]
+        inputs = []
+        if args.command == "raw-run":
+            inputs.extend((("--reads1", args.reads1), ("--reads2", args.reads2)))
+            if _same_path(args.reads1, args.reads2):
+                raise ValueError("--reads1 and --reads2 must be different files.")
+        else:
+            inputs.append(("--bam", args.bam))
         for option in ("reference", "nodes", "exclude_regions", "control", "annotation", "donor"):
             path = getattr(args, option, None)
             if path:
                 inputs.append((f"--{option.replace('_', '-')}", path))
         for path in getattr(args, "kraken", None) or ():
             inputs.append(("--classifications", path))
-        if args.command == "run":
+        if args.command in ("run", "raw-run"):
             inputs.append(("--kraken-db", args.kraken_db))
             if args.workdir:
+                intermediates = ["unmapped.fq", "kraken2.txt", "kraken2.report"]
+                if args.command == "raw-run":
+                    intermediates.extend(("host.sam.partial", "host.bam", "host.bam.bai", "host.bam.partial",
+                                          "host.bam.partial.bai"))
+                    for name in intermediates:
+                        intermediate = Path(args.workdir) / name
+                        for input_option, input_path in inputs:
+                            if input_option != "--workdir intermediate" and _same_path(intermediate, input_path):
+                                raise ValueError(
+                                    f"--workdir would overwrite {input_option} input: {intermediate}."
+                                )
                 inputs.extend(
                     ("--workdir intermediate", Path(args.workdir) / name)
-                    for name in ("unmapped.fq", "kraken2.txt", "kraken2.report")
+                    for name in intermediates
                 )
     elif args.command == "cohort":
         outputs = [("--output", args.output)]
@@ -445,6 +571,17 @@ def main(argv=None):
             return 1
         try:
             _call(args, args.kraken)
+        except (OSError, ValueError) as problem:
+            print(f"ERROR: {problem}", file=sys.stderr)
+            return 1
+    elif args.command == "raw-run":
+        from .prepare import ToolMissing
+
+        try:
+            _run_raw_reads(args)
+        except ToolMissing as problem:
+            print(f"ERROR: {problem}", file=sys.stderr)
+            return 1
         except (OSError, ValueError) as problem:
             print(f"ERROR: {problem}", file=sys.stderr)
             return 1

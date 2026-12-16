@@ -1,5 +1,22 @@
 # Usage
 
+## One command, from paired FASTQ reads
+
+```bash
+hgt-site raw-run \
+  --reads1 sample_R1.fastq.gz \
+  --reads2 sample_R2.fastq.gz \
+  --reference host.fa \
+  --kraken-db /path/to/kraken2-db \
+  --host-taxid 9606 \
+  --threads 8 \
+  -o sample.hgt-site.tsv \
+  --bed sample.hgt-site.bed \
+  --vcf sample.hgt-site.vcf
+```
+
+`raw-run` aligns paired short reads to the supplied host reference with minimap2's `sr` preset, sorts and indexes the alignment using pysam, classifies unmapped reads with Kraken2, and then uses the existing HGT-Site caller and thresholds. Sorting and indexing keeps exact split-read junction refinement available. It requires `minimap2`, `kraken2`, and a Kraken2 database; install the tools with `conda install -c conda-forge -c bioconda minimap2 kraken2`. The Kraken2 database must already be downloaded. Intermediate alignment and classification files are removed when the run finishes; pass `--workdir work/` to keep them. `--threads` is used by alignment, sorting, indexing, and classification. This mode accepts paired short reads; for long reads, use an alignment with `hgt-site call --long-reads --donor`.
+
 ## One command, from an alignment
 
 ```bash
