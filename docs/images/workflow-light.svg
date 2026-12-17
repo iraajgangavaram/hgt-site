@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="356" viewBox="0 0 1200 356" role="img" aria-labelledby="title desc" font-family="Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <title id="title">HGT-Site workflow</title>
+  <desc id="desc">Start with paired FASTQ reads, a host alignment and taxonomic classifications, or a known donor sequence. HGT-Site compares candidate read clusters with the expected chance-chimera background and writes an inspectable results table and optional standard formats.</desc>
+  <rect width="1200" height="356" rx="22" fill="#f5f8fc"/>
+  <text x="44" y="48" fill="#172b4d" font-size="21" font-weight="700">One caller, from reads to candidate sites</text>
+  <text x="44" y="75" fill="#52647c" font-size="13">Choose the inputs you already have. HGT-Site uses the same site-calling method on each route.</text>
+
+  <rect x="38" y="102" width="300" height="206" rx="16" fill="#ffffff" stroke="#d5e0ed" stroke-width="1.5"/>
+  <rect x="38" y="102" width="7" height="206" rx="3.5" fill="#4383d1"/>
+  <text x="62" y="134" fill="#2864a5" font-size="11" font-weight="700" letter-spacing="1.2">INPUT</text>
+  <text x="62" y="160" fill="#172b4d" font-size="17" font-weight="700">Start where you are</text>
+  <circle cx="68" cy="190" r="4" fill="#4383d1"/>
+  <text x="82" y="195" fill="#34445a" font-size="13">Paired FASTQ reads</text>
+  <text x="82" y="213" fill="#718096" font-size="11">minimap2 + Kraken2</text>
+  <circle cx="68" cy="242" r="4" fill="#4383d1"/>
+  <text x="82" y="247" fill="#34445a" font-size="13">Host alignment + read classifications</text>
+  <circle cx="68" cy="276" r="4" fill="#4383d1"/>
+  <text x="82" y="281" fill="#34445a" font-size="13">Host alignment + known donor FASTA</text>
+
+  <path d="M350 205h31m-9-9 9 9-9 9" fill="none" stroke="#8ba0b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="392" y="102" width="408" height="206" rx="16" fill="#ffffff" stroke="#b7d7d4" stroke-width="1.5"/>
+  <rect x="392" y="102" width="7" height="206" rx="3.5" fill="#18877f"/>
+  <text x="416" y="134" fill="#13716b" font-size="11" font-weight="700" letter-spacing="1.2">THE HGT-SITE TEST</text>
+  <text x="416" y="160" fill="#172b4d" font-size="17" font-weight="700">Is this cluster stronger than chance?</text>
+  <text x="416" y="187" fill="#52647c" font-size="12">For each candidate position, compare observed read support</text>
+  <text x="416" y="205" fill="#52647c" font-size="12">with the expected background of chance chimeras.</text>
+  <rect x="416" y="228" width="154" height="48" rx="9" fill="#fff5e8"/>
+  <text x="432" y="248" fill="#a65b13" font-size="11" font-weight="700">EXPECTED</text>
+  <text x="432" y="265" fill="#704c2b" font-size="11">chance-chimera background</text>
+  <text x="585" y="258" fill="#8ba0b8" font-size="18" font-weight="600">+</text>
+  <rect x="610" y="228" width="166" height="48" rx="9" fill="#e8f5f2"/>
+  <text x="626" y="248" fill="#13716b" font-size="11" font-weight="700">OBSERVED</text>
+  <text x="626" y="265" fill="#365f5a" font-size="11">support at this position</text>
+
+  <path d="M812 205h31m-9-9 9 9-9 9" fill="none" stroke="#8ba0b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="854" y="102" width="308" height="206" rx="16" fill="#ffffff" stroke="#d5e0ed" stroke-width="1.5"/>
+  <rect x="854" y="102" width="7" height="206" rx="3.5" fill="#7b61a8"/>
+  <text x="878" y="134" fill="#674d93" font-size="11" font-weight="700" letter-spacing="1.2">RESULTS</text>
+  <text x="878" y="160" fill="#172b4d" font-size="17" font-weight="700">Review every candidate</text>
+  <rect x="878" y="179" width="258" height="25" rx="5" fill="#eef2f7"/>
+  <text x="890" y="196" fill="#52647c" font-size="10" font-weight="700">SITE</text>
+  <text x="974" y="196" fill="#52647c" font-size="10" font-weight="700">SUPPORT</text>
+  <text x="1070" y="196" fill="#52647c" font-size="10" font-weight="700">STATUS</text>
+  <line x1="888" y1="219" x2="1126" y2="219" stroke="#e5eaf0"/>
+  <text x="890" y="238" fill="#34445a" font-size="11">candidate site</text>
+  <text x="981" y="238" fill="#34445a" font-size="11">read support</text>
+  <rect x="1070" y="224" width="55" height="20" rx="10" fill="#e8f5f2"/>
+  <text x="1097" y="238" text-anchor="middle" fill="#13716b" font-size="10" font-weight="700">PASS</text>
+  <text x="890" y="270" fill="#718096" font-size="11">TSV · BED · VCF · HTML · MultiQC</text>
+  <text x="44" y="338" fill="#52647c" font-size="11">Try it in Galaxy · open the local GUI · run it from the CLI or a workflow</text>
+</svg>
