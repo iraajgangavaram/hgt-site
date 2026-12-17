@@ -10,6 +10,13 @@ HGT-Site tests candidate insertion sites against the expected background and hig
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/workflow-dark.svg">
+    <img alt="HGT-Site accepts paired FASTQ reads, a host alignment with read classifications, or a known donor FASTA; it compares candidate support with the chance-chimera background and writes reviewable results." src="docs/images/workflow-light.svg" width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/stats-dark.svg">
     <img alt="Bioconda download events to date (not unique users), beside the 123,926 candidate sites sifted across 18 benchmark runs with zero false positives in every one of them." src="docs/images/stats-light.svg" width="900">
   </picture>
