@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 (2026-12-16)
+
+- Add `hgt-site raw-run` to start with paired FASTQ reads: align to the host reference with minimap2, classify unmapped reads with Kraken2, and call candidate sites with the existing method. Intermediate files are temporary by default and can be retained with `--workdir`.
+- Add a local desktop launcher for macOS and Linux, alongside the browser GUI. GitHub release builds include the launcher and a bundled command-line worker; CI smoke-tests the worker with `--version` and `selftest`.
+- Improve GUI onboarding for bacterial recipients, including recipient taxid guidance and clearer feedback options. The GUI's synthetic demo and input preflight remain available for trying the workflow locally.
+
 ## Unreleased
 
 ## 0.6.0 (2026-11-30)
