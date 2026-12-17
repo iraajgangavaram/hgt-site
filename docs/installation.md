@@ -26,7 +26,7 @@ After a run, an optional feedback link opens the project's GitHub form. Nothing 
 
 ## Launch the local interface as a desktop app
 
-A desktop launcher for macOS and Linux is being prepared. Once its builds are verified, they will be published on [GitHub Releases](https://github.com/iraajgangavaram/hgt-site/releases). HGT-Site's `pysam` dependency does not currently support Windows. For now, use the `hgt-site gui` command above on supported systems.
+Download the macOS or Linux desktop app from [GitHub Releases](https://github.com/iraajgangavaram/hgt-site/releases). Each release build bundles the desktop launcher and HGT-Site command-line worker; the app opens the same local interface described above. HGT-Site's `pysam` dependency does not currently support Windows, so desktop builds are provided for macOS and Linux. You can also install HGT-Site with pip and run `hgt-site gui` from a terminal.
 
 ## Performance at a glance
 
