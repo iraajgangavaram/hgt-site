@@ -8,6 +8,8 @@
 <p align="center"><b>Your host sequencing data has bacterial or viral reads in it.<br>
 HGT-Site tests candidate insertion sites against the expected background and highlights those with stronger evidence than chance alone.</b></p>
 
+<p align="center"><sub>◆ READS &nbsp;→&nbsp; CANDIDATES &nbsp;→&nbsp; EVIDENCE &nbsp;→&nbsp; REVIEW ◆</sub></p>
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/images/workflow-motion-dark.gif">
