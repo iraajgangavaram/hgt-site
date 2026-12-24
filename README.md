@@ -9,6 +9,16 @@
 HGT-Site tests candidate insertion sites against the expected background and highlights those with stronger evidence than chance alone.</b></p>
 
 <p align="center">
+  <a href="https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/"><img alt="Try the synthetic example" src="https://img.shields.io/badge/Try-Synthetic%20Demo-7856a8?style=for-the-badge"></a>&nbsp;
+  <a href="https://usegalaxy.eu/?tool_id=toolshed.g2.bx.psu.edu%2Frepos%2Fiuc%2Fhgt_site%2Fhgt_site_call"><img alt="Run a gene of interest workflow in Galaxy" src="https://img.shields.io/badge/Try-GOI%20in%20Galaxy-2a78d6?style=for-the-badge"></a>&nbsp;
+  <a href="https://bioconda.github.io/recipes/hgt-site/README.html"><img alt="Install HGT-Site with Bioconda" src="https://img.shields.io/badge/Install-Bioconda-1baf7a?style=for-the-badge"></a>&nbsp;
+  <a href="https://github.com/iraajgangavaram/hgt-site/releases/latest"><img alt="Download the HGT-Site desktop app for macOS or Linux; no terminal required" src="https://img.shields.io/badge/Desktop%20app-macOS%20%2B%20Linux-2878b5?style=for-the-badge"></a>&nbsp;
+  <a href="https://iraajgangavaram.github.io/hgt-site/"><img alt="Read the documentation" src="https://img.shields.io/badge/Read-Documentation-52647c?style=for-the-badge"></a>&nbsp;
+  <a href="https://github.com/iraajgangavaram/hgt-site"><img alt="Star HGT-Site on GitHub if it is useful to you" src="https://img.shields.io/badge/Star-if%20useful-2ea44f?style=for-the-badge&logo=github&logoColor=white"></a>
+</p>
+<p align="center"><sub>Try the demo · analyze a gene of interest · install locally · run in your workflow</sub></p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/images/workflow-motion-dark.gif">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/workflow-dark.svg">
@@ -51,17 +61,6 @@ HGT-Site tests candidate insertion sites against the expected background and hig
   <a href="#citation">Citation</a>
 </p>
 
-<p align="center">
-  <a href="https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/"><img alt="Try the synthetic example" src="https://img.shields.io/badge/Try-Synthetic%20Demo-7856a8?style=for-the-badge"></a>&nbsp;
-  <a href="https://usegalaxy.eu/?tool_id=toolshed.g2.bx.psu.edu%2Frepos%2Fiuc%2Fhgt_site%2Fhgt_site_call"><img alt="Run a gene of interest workflow in Galaxy" src="https://img.shields.io/badge/Try-GOI%20in%20Galaxy-2a78d6?style=for-the-badge"></a>&nbsp;
-  <a href="https://bioconda.github.io/recipes/hgt-site/README.html"><img alt="Install HGT-Site with Bioconda" src="https://img.shields.io/badge/Install-Bioconda-1baf7a?style=for-the-badge"></a>&nbsp;
-  <a href="https://github.com/iraajgangavaram/hgt-site/releases/latest"><img alt="Download the latest desktop app" src="https://img.shields.io/badge/Download-Desktop%20App-2878b5?style=for-the-badge"></a>&nbsp;
-  <a href="https://iraajgangavaram.github.io/hgt-site/"><img alt="Read the documentation" src="https://img.shields.io/badge/Read-Documentation-52647c?style=for-the-badge"></a>&nbsp;
-  <a href="https://github.com/iraajgangavaram/hgt-site"><img alt="Star HGT-Site on GitHub if it is useful to you" src="https://img.shields.io/badge/Star-if%20useful-2ea44f?style=for-the-badge&logo=github&logoColor=white"></a>
-</p>
-
-<p align="center"><sub>Test the example · analyze a known donor · install locally · run entirely in your chosen workflow</sub></p>
-
 ### Choose how to try hgt-site
 
 - **No local installation:** [Run the synthetic example in Galaxy](https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/) in your browser.
@@ -70,7 +69,7 @@ HGT-Site tests candidate insertion sites against the expected background and hig
   hgt-site call --bam sample.bam --donor goi.fa --host-taxid 9606 -o goi-sites.tsv
   ```
 - **Guided notebook:** [Open the quickstart in Google Colab](https://colab.research.google.com/github/iraajgangavaram/hgt-site/blob/main/examples/quickstart.ipynb).
-- **Desktop app (macOS and Linux):** A click-to-launch app for the local interface is built with each GitHub release. Check [Releases](https://github.com/iraajgangavaram/hgt-site/releases) for downloads. You can also start the local browser interface with `hgt-site gui`; files stay on your computer. See the [installation guide](docs/installation.md#launch-the-local-interface-as-a-desktop-app).
+- **Desktop app (macOS and Linux; no terminal required):** Download and open the app to launch HGT-Site locally; its interface appears in your browser and your files stay on your computer. The GUI also has a **Try synthetic demo** button, so you can see known results without preparing input files or a Kraken2 database. See the [desktop app installation steps](docs/installation.md#launch-the-local-interface-as-a-desktop-app).
 - **Use it from a terminal or pipeline:** Install with [Bioconda](https://bioconda.github.io/recipes/hgt-site/README.html) or run `pip install hgt-site` from PyPI.
 
 <p align="center">

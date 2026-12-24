@@ -1,0 +1,9 @@
+name: hgt-site-raw-run
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python>=3.10
+  - hgt-site=0.7.0
+  - minimap2
+  - kraken2

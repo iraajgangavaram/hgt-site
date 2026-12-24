@@ -252,6 +252,14 @@ def build_parser():
     sim.add_argument("-o", "--output-prefix", required=True)
     sim.add_argument("--seed", type=int, default=1)
 
+    doctor = sub.add_parser(
+        "doctor",
+        help="Check the HGT-Site installation and optional raw-run requirements",
+        description="Check Python and pysam, and optionally verify minimap2, Kraken2 and a Kraken2 database.",
+    )
+    doctor.add_argument("--raw-run", action="store_true", help="Check minimap2 and Kraken2 on PATH")
+    doctor.add_argument("--kraken-db", help="Also check a Kraken2 database directory (implies --raw-run)")
+
     gui = sub.add_parser(
         "gui",
         help="Run HGT-Site from a browser on this computer",
@@ -656,6 +664,10 @@ def main(argv=None):
             f"Wrote {args.output_prefix}.sam, .kraken2.txt, .truth.bed and .host.fa ({len(truth)} insertions)",
             file=sys.stderr,
         )
+    elif args.command == "doctor":
+        from .diagnostics import doctor
+
+        return doctor(raw_run=args.raw_run, kraken_db=args.kraken_db)
     elif args.command == "gui":
         from .gui import launch
 
