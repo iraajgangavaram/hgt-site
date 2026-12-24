@@ -9,13 +9,20 @@
 HGT-Site tests candidate insertion sites against the expected background and highlights those with stronger evidence than chance alone.</b></p>
 
 <p align="center">
-  <a href="https://github.com/iraajgangavaram/hgt-site/releases/latest"><img alt="Download the HGT-Site desktop app for macOS or Linux; no terminal required" src="https://img.shields.io/badge/Desktop%20app-macOS%20%2B%20Linux-2878b5?style=for-the-badge"></a>
-  <a href="https://usegalaxy.eu/?tool_id=toolshed.g2.bx.psu.edu%2Frepos%2Fiuc%2Fhgt_site%2Fhgt_site_call"><img alt="Try HGT-Site with a gene of interest (GOI) in Galaxy" src="https://img.shields.io/badge/Try%20a%20GOI%20in%20Galaxy-Open%20HGT--Site-2a78d6?style=for-the-badge"></a>
+  <a href="https://iraajgangavaram.github.io/hgt-site/galaxy-quickstart/"><img alt="Try the synthetic example" src="https://img.shields.io/badge/Try-Synthetic%20Demo-7856a8?style=for-the-badge"></a>&nbsp;
+  <a href="https://usegalaxy.eu/?tool_id=toolshed.g2.bx.psu.edu%2Frepos%2Fiuc%2Fhgt_site%2Fhgt_site_call"><img alt="Run a gene of interest workflow in Galaxy" src="https://img.shields.io/badge/Try-GOI%20in%20Galaxy-2a78d6?style=for-the-badge"></a>&nbsp;
+  <a href="https://bioconda.github.io/recipes/hgt-site/README.html"><img alt="Install HGT-Site with Bioconda" src="https://img.shields.io/badge/Install-Bioconda-1baf7a?style=for-the-badge"></a>&nbsp;
+  <a href="https://github.com/iraajgangavaram/hgt-site/releases/latest"><img alt="Download the HGT-Site desktop app for macOS or Linux; no terminal required" src="https://img.shields.io/badge/Desktop%20app-macOS%20%2B%20Linux-2878b5?style=for-the-badge"></a>&nbsp;
+  <a href="https://iraajgangavaram.github.io/hgt-site/"><img alt="Read the documentation" src="https://img.shields.io/badge/Read-Documentation-52647c?style=for-the-badge"></a>&nbsp;
+  <a href="https://github.com/iraajgangavaram/hgt-site"><img alt="Star HGT-Site on GitHub if it is useful to you" src="https://img.shields.io/badge/Star-if%20useful-2ea44f?style=for-the-badge&logo=github&logoColor=white"></a>
 </p>
+<p align="center"><sub>Try the demo · analyze a gene of interest · install locally · run in your workflow</sub></p>
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/images/workflow-motion-dark.gif">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/workflow-dark.svg">
+    <source media="(prefers-reduced-motion: no-preference)" srcset="docs/images/workflow-motion-light.gif">
     <img alt="HGT-Site accepts paired FASTQ reads, a host alignment with read classifications, or a known donor FASTA; it compares candidate support with the chance-chimera background and writes reviewable results." src="docs/images/workflow-light.svg" width="100%">
   </picture>
 </p>
