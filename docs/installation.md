@@ -26,7 +26,34 @@ After a run, an optional feedback link opens the project's GitHub form. Nothing 
 
 ## Launch the local interface as a desktop app
 
-Download the macOS or Linux desktop app from [GitHub Releases](https://github.com/iraajgangavaram/hgt-site/releases). Each release build bundles the desktop launcher and HGT-Site command-line worker; the app opens the same local interface described above. HGT-Site's `pysam` dependency does not currently support Windows, so desktop builds are provided for macOS and Linux. You can also install HGT-Site with pip and run `hgt-site gui` from a terminal.
+The desktop app is a downloadable, click-to-launch version of HGT-Site. It starts the analysis service on your computer and opens the interface in your browser; you do not need to open a terminal.
+
+1. Open [GitHub Releases](https://github.com/iraajgangavaram/hgt-site/releases/latest).
+2. Download the asset for your operating system:
+   - **macOS:** `hgt-site-desktop-macos.zip`. Open the ZIP, then open `hgt-site-desktop.app`.
+   - **Linux:** `hgt-site-desktop-linux.tar.gz`. Extract it, then launch `hgt-site-desktop` from the extracted folder. If your file manager asks, choose **Run**.
+3. In the small HGT-Site window, choose **Open HGT-Site**. The interface opens in your browser. Close the HGT-Site window to stop the local service.
+
+The app includes the HGT-Site analysis worker. Your input files are processed on your computer. A synthetic demo is available from the **Try synthetic demo** button and needs no input files or Kraken2 database.
+
+Desktop builds are provided for macOS and Linux. Native Windows builds are not currently available because HGT-Site depends on `pysam`, which does not currently support Windows. On Windows, use a Galaxy server or run HGT-Site within WSL instead.
+
+### Install the paired-FASTQ workflow tools together
+
+The `raw-run` command also needs minimap2, Kraken2, and a Kraken2 database. Native Windows is not supported by HGT-Site's current `pysam` dependency; use this environment on macOS, Linux, or WSL. Download the included [raw-run environment file](https://raw.githubusercontent.com/iraajgangavaram/hgt-site/main/environment-raw-run.yml), then run these commands from the folder where you saved it:
+
+```bash
+conda env create -f environment-raw-run.yml
+conda activate hgt-site-raw-run
+```
+
+The environment file pins HGT-Site to version 0.7.0. Download or build a Kraken2 database separately; it is not included in the environment. The diagnostic checks for the expected Kraken2 database files, but does not validate their contents. Check the setup before a run with:
+
+```bash
+hgt-site doctor --raw-run --kraken-db /path/to/kraken2-db
+```
+
+Then follow the [`raw-run` command example](usage.md#start-from-paired-fastq-reads).
 
 ## Performance at a glance
 
