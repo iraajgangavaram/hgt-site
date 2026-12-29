@@ -20,6 +20,15 @@ HGT-Site tests candidate insertion sites against the expected background and hig
 
 <p align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/images/readme-hero-motion-dark.gif">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-hero-dark.png">
+    <source media="(prefers-reduced-motion: no-preference)" srcset="docs/images/readme-hero-motion-light.gif">
+    <img alt="Decorative HGT-Site banner with a stylized sequence ribbon and highlighted candidate junction; illustration, not sample data." src="docs/images/readme-hero-light.png" width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
     <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/images/workflow-motion-dark.gif">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/workflow-dark.svg">
     <source media="(prefers-reduced-motion: no-preference)" srcset="docs/images/workflow-motion-light.gif">
