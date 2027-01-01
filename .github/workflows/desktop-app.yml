@@ -51,7 +51,7 @@ jobs:
         run: |
           dist/hgt-site --version
           dist/hgt-site selftest
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: hgt-site-desktop-${{ matrix.platform }}
           path: hgt-site-desktop-${{ matrix.platform }}.*
